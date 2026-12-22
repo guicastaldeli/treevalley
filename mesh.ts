@@ -8,12 +8,13 @@ import * as main from './main';
 import * as shader from './shader';
 import { mat4, vec3 } from "gl-matrix";
 
+const bufferMeshes: any = [];
+const idToType: any = [];
+
 /************
  * Buffer
  **********/
 export interface Buffer {
-    id: string;
-
     vao: WebGLVertexArrayObject;
     indexCount: number;
     data: MeshData;
@@ -29,6 +30,9 @@ export interface Buffer {
     normalBuffer?: WebGLBuffer;
     texCoordBuffer?: WebGLBuffer;
 }
+/**
+ * 
+ */
 
 /***************
  * MeshData
@@ -38,21 +42,141 @@ export interface MeshData {
     indices: Uint16Array | Uint32Array;
     color?: [number, number, number];
     texCoords?: Float32Array;
-    mormals?: Float32Array;
+    normals?: Float32Array;
     minBounds: [number, number, number];
     maxBounds: [number, number, number];
 }
 
-/**
- * Render
- */
-export function render() {
-    if(!shader.shaderProgram) {
-        console.error('Shader program not initialized');
-        return;
-    }
+export const MeshData: Record<string, MeshData> = {
+    // Cube
+    ["cube"]: {
+        vertices: new Float32Array([
+            -0.5, -0.5, 0.5,
+            0.5, -0.5, 0.5,
+            0.5,  0.5, 0.5,
+            -0.5,  0.5, 0.5,
 
-    // Setup Attribute
+            -0.5, -0.5, -0.5,
+            0.5, -0.5, -0.5,
+            0.5,  0.5, -0.5,
+            -0.5,  0.5, -0.5,
+
+            -0.5, 0.5, 0.5,
+            0.5, 0.5, 0.5,
+            0.5, 0.5, -0.5,
+            -0.5, 0.5, -0.5,
+
+            -0.5, -0.5, 0.5,
+            0.5, -0.5, 0.5,
+            0.5, -0.5, -0.5,
+            -0.5, -0.5, -0.5,
+
+            0.5, -0.5, 0.5,
+            0.5, -0.5, -0.5,
+            0.5,  0.5, -0.5,
+            0.5,  0.5, 0.5,
+
+            -0.5, -0.5, 0.5,
+            -0.5, -0.5, -0.5,
+            -0.5,  0.5, -0.5,
+            -0.5,  0.5, 0.5
+        ]),
+        normals: new Float32Array([
+            0.0, 0.0, 1.0,
+            0.0, 0.0, 1.0,
+            0.0, 0.0, 1.0,
+            0.0, 0.0, 1.0,
+
+            0.0, 0.0, -1.0,
+            0.0, 0.0, -1.0,
+            0.0, 0.0, -1.0,
+            0.0, 0.0, -1.0,
+
+            0.0, 1.0, 0.0,
+            0.0, 1.0, 0.0,
+            0.0, 1.0, 0.0,
+            0.0, 1.0, 0.0,
+
+            0.0, -1.0, 0.0,
+            0.0, -1.0, 0.0,
+            0.0, -1.0, 0.0,
+            0.0, -1.0, 0.0,
+
+            1.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+
+            -1.0, 0.0, 0.0,
+            -1.0, 0.0, 0.0,
+            -1.0, 0.0, 0.0,
+            -1.0, 0.0, 0.0
+        ]),
+        indices: new Uint16Array([
+            0, 1, 2,
+            0, 2, 3,
+
+            4, 5, 6,
+            4, 6, 7,
+
+            8, 9, 10,
+            8, 10, 11,
+
+            12, 13, 14,
+            12, 14, 15,
+
+            16, 17, 18,
+            16, 18, 19,
+
+            20, 21, 22,
+            20, 22, 23
+        ]),
+        color: [
+            1.0, 0.0, 0.0
+        ],
+        texCoords: new Float32Array([
+            0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0
+        ]),
+        minBounds: [ 
+            -0.5, -0.5, -0.5 
+        ],
+        maxBounds: [ 
+            0.5, 0.5, 0.5 
+        ]
+    }
+};
+
+// Get Data
+export function getData(type: string): MeshData {
+    const val = MeshData[type];
+    return val;
+}
+
+// Get Type
+export function getType(id: number) {
+    const val = idToType.get(id);
+    return val;
+}
+
+/**
+ * 
+ */
+
+/**
+ * 
+ * Create
+ * 
+ */
+function create(data: MeshData, type: string): Buffer {
+    const vao = main.gl.createVertexArray();
+    if(!vao) throw new Error('Failed to create VAO');
+
+    /* Setup Attribute */
     function SetupAttribute(name: string, size: number, data: Float32Array | undefined): WebGLShader | undefined {
         if(!data || data.length == 0) return undefined;
 
@@ -70,7 +194,77 @@ export function render() {
 
         return buf;
     };
-    //
+    /**
+     * 
+     */
+
+    const positionBuffer = SetupAttribute('aPos', 3, data.vertices);
+    // for later implementation... const normalBuffer = SetupAttribute('aNormal', 3, data.normals)
+    // for later implementation... const texCoordBuffer = SetupAttribute('aTexCoord', 2, data.texCoords);
+    const indexBuffer = main.gl.createBuffer();     if(!indexBuffer) throw new Error('Failed to create index buffer!');
+
+    main.gl.bindBuffer(main.gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+    main.gl.bufferData(main.gl.ELEMENT_ARRAY_BUFFER, data.indices, main.gl.DYNAMIC_DRAW);
+    
+    main.gl.bindVertexArray(null);
+    main.gl.bindBuffer(main.gl.ARRAY_BUFFER, null);
+    main.gl.bindBuffer(main.gl.ELEMENT_ARRAY_BUFFER, null);
+
+    bufferMeshes[type] = {
+        vao: vao,
+        positionBuffer: positionBuffer!,
+        indexBuffer: indexBuffer,
+        //normalBuffer: normalBuffer,
+        //texCoordBuffer: texCoordBuffer
+        indexCount: data.indices.length,
+        data: {
+            ...data,
+            vertices: new Float32Array(data.vertices),
+            indices: new Uint16Array(data.indices),
+            //texCoords: data.texCoords ? new Float32Array(data.texCoords) : undefined,
+            //normals: data.normals ? new Float32Array(data.normals) : undefined
+        },
+        modelMatrix: mat4.create(),
+        rotation: vec3.create(),
+        position: vec3.create(),
+        scale: vec3.fromValues(1, 1, 1),
+        color: vec3.fromValues(1, 1, 1)
+    }
+
+    return bufferMeshes;
+}
+
+/**
+ * 
+ * Render
+ * 
+ */
+export function render(data: Buffer): void {
+    if(!shader.shaderProgram) {
+        console.error('Shader program not initialized');
+        return;
+    }
+
+    const colorLoc = main.gl.getUniformLocation(shader.shaderProgram, 'uColor');
+    main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
 
     const modelMatrix = main.gl.getUniformLocation(shader.shaderProgram, 'uModelMatrix'); 
-} 
+    main.gl.uniformMatrix4fv(modelMatrix, false, data.modelMatrix);
+
+    main.gl.bindVertexArray(data.vao);
+    main.gl.drawElements(main.gl.TRIANGLES, data.indexCount, main.gl.UNSIGNED_SHORT, 0);
+    main.gl.bindVertexArray(null);
+}
+
+/**
+ * Load
+ */
+export function load(id: number, type: string): void {
+    if(!bufferMeshes.includes(type)) {
+        const data = getData(type);
+        create(data, type);
+    }
+    idToType[id] = type;
+
+    // Instance Meshes soon!/
+}

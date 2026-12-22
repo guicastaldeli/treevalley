@@ -1,5 +1,5 @@
 export const canvas = <HTMLCanvasElement>document.querySelector('#gl-canvas');
-export const gl = <WebGLRenderingContext>canvas.getContext('webgl');
+export const gl = <WebGL2RenderingContext>canvas.getContext('webgl');
 
 /**
  * Render
