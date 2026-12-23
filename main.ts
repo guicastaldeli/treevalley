@@ -1,6 +1,12 @@
 export const canvas = <HTMLCanvasElement>document.querySelector('#gl-canvas');
 export const gl = <WebGL2RenderingContext>canvas.getContext('webgl');
 
+// Aspect Ratio
+export function AspectRatio(): number {
+    const val = canvas.width / canvas.height;
+    return val;
+}
+
 /**
  * Render
  */

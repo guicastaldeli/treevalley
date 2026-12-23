@@ -8,8 +8,8 @@ import * as main from './main';
 import * as shader from './shader';
 import { mat4, vec3 } from "gl-matrix";
 
-const bufferMeshes: any = [];
-const idToType: any = [];
+const bufferMeshes: Map<string, any> = new Map();
+const idToType: Map<number, string> = new Map();
 
 /************
  * Buffer
@@ -172,7 +172,7 @@ export function getType(id: number) {
  * Create
  * 
  */
-function create(data: MeshData, type: string): Buffer {
+function create(data: MeshData, type: string): void {
     const vao = main.gl.createVertexArray();
     if(!vao) throw new Error('Failed to create VAO');
 
@@ -186,7 +186,7 @@ function create(data: MeshData, type: string): Buffer {
         main.gl.bindBuffer(main.gl.ARRAY_BUFFER, buf);
         main.gl.bufferData(main.gl.ARRAY_BUFFER, data, main.gl.DYNAMIC_DRAW);
 
-        const loc = main.gl.getAttribLocation(shader.shaderProgram!, name);
+        const loc = main.gl.getAttribLocation(shader.getProgram(), name);
         if(loc != -1) {
             main.gl.enableVertexAttribArray(loc);
             main.gl.vertexAttribPointer(loc, size, main.gl.FLOAT, false, 0, 0);
@@ -210,7 +210,7 @@ function create(data: MeshData, type: string): Buffer {
     main.gl.bindBuffer(main.gl.ARRAY_BUFFER, null);
     main.gl.bindBuffer(main.gl.ELEMENT_ARRAY_BUFFER, null);
 
-    bufferMeshes[type] = {
+    const bufferData = {
         vao: vao,
         positionBuffer: positionBuffer!,
         indexBuffer: indexBuffer,
@@ -230,8 +230,9 @@ function create(data: MeshData, type: string): Buffer {
         scale: vec3.fromValues(1, 1, 1),
         color: vec3.fromValues(1, 1, 1)
     }
-
-    return bufferMeshes;
+    if(Array.from(bufferMeshes.values()).includes(type)) {
+        bufferMeshes.set(type, bufferData);
+    }
 }
 
 /**
@@ -240,15 +241,10 @@ function create(data: MeshData, type: string): Buffer {
  * 
  */
 export function render(data: Buffer): void {
-    if(!shader.shaderProgram) {
-        console.error('Shader program not initialized');
-        return;
-    }
-
-    const colorLoc = main.gl.getUniformLocation(shader.shaderProgram, 'uColor');
+    const colorLoc = main.gl.getUniformLocation(shader.getProgram(), 'uColor');
     main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
 
-    const modelMatrix = main.gl.getUniformLocation(shader.shaderProgram, 'uModelMatrix'); 
+    const modelMatrix = main.gl.getUniformLocation(shader.getProgram(), 'uModelMatrix'); 
     main.gl.uniformMatrix4fv(modelMatrix, false, data.modelMatrix);
 
     main.gl.bindVertexArray(data.vao);
@@ -260,11 +256,11 @@ export function render(data: Buffer): void {
  * Load
  */
 export function load(id: number, type: string): void {
-    if(!bufferMeshes.includes(type)) {
+    if(!Array.from(bufferMeshes.values()).includes(type)) {
         const data = getData(type);
         create(data, type);
     }
-    idToType[id] = type;
+    idToType.set(id, type);
 
-    // Instance Meshes soon!/
+    // Instanced Meshes soon!/
 }

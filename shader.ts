@@ -10,7 +10,14 @@ interface Shader {
     readonly type: number;
 }
 
-export let shaderProgram: WebGLShader | null = null;
+let shaderProgram: WebGLShader | null = null;
+
+// Get Program
+export function getProgram(): WebGLShader {
+    if(shaderProgram == null) throw new Error('program null');
+    const val = shaderProgram;
+    return val;
+}
 
 /**
  * Load
@@ -18,8 +25,8 @@ export let shaderProgram: WebGLShader | null = null;
 async function load(): Promise<WebGLShader | null> {
     try {
         const shaders: Shader[] = [
-            { src: 'vert.glsl', type: main.gl.VERTEX_SHADER },
-            { src: 'frag.glsl', type: main.gl.FRAGMENT_SHADER }
+            { src: 'shader/vert.glsl', type: main.gl.VERTEX_SHADER },
+            { src: 'shader/frag.glsl', type: main.gl.FRAGMENT_SHADER }
         ];
     
         shaders.forEach(async (s) => {
