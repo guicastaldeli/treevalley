@@ -152,10 +152,17 @@ export const MeshData: Record<string, MeshData> = {
 };
 
 // Get Data
-export function getData(type: string): MeshData {
+export function getData(id: number): Buffer | null {
+    const val = meshCache.get(id) ?? null;
+    return val;
+}
+
+// Get Data Type
+export function getDataByType(type: string): MeshData {
     const val = MeshData[type];
     return val;
 }
+
 /**
  * 
  */
@@ -181,11 +188,51 @@ export function getId(data: Buffer): number | null {
     return null;
 }
 
-// Remove Mesh
+// Set Rotation
+export function setRotation(id: number, x: number, y: number, z: number): void {
+    const data = getData(id);
+    if(!data) return;
+
+    vec3.set(data.rotation, x, y, z);
+    updateModelMatrix(data);
+}
+
+// Set Position
+export function setPosition(id: number, x: number, y: number, z: number): void {
+    const data = getData(id);
+    if(!data) return;
+
+    vec3.set(data.position, x, y, z);
+    updateModelMatrix(data);
+}
+
+// Set Color
+export function setColor(id: number, color: vec3): void  {
+    const data = getData(id);
+    if(!data) return;
+    vec3.copy(data.color, color);
+}
+
+// Remove
 export function remove(id: number): void {
     const data = meshCache.get(id);
     if(!data) return;
     meshCache.delete(id);
+}
+
+// Update Model Matrix
+function updateModelMatrix(mesh: Buffer): void {
+    const modelMatrix = mat4.create();
+
+    mat4.translate(modelMatrix, modelMatrix, mesh.position);
+    
+    mat4.rotateX(modelMatrix, modelMatrix, mesh.rotation[0]);
+    mat4.rotateY(modelMatrix, modelMatrix, mesh.rotation[1]);
+    mat4.rotateZ(modelMatrix, modelMatrix, mesh.rotation[2]);
+
+    mat4.scale(modelMatrix, modelMatrix, mesh.scale);
+
+    mesh.modelMatrix = modelMatrix;
 }
 
 /**
@@ -254,8 +301,9 @@ function create(data: MeshData): Buffer {
  */
 // Set Render
 export function setRender(data: Buffer): void {
-    //const colorLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uColor');
-    //main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
+    const colorLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uColor');
+    main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
+    
     const modelMatrix = main.gl.getUniformLocation(shader.ShaderProgram(), 'uModelMatrix'); 
     main.gl.uniformMatrix4fv(modelMatrix, false, data.modelMatrix);
 
@@ -277,11 +325,11 @@ export function render(): void {
 export function load(id: number, type: string): Buffer {
     if(meshCache.has(id)) return meshCache.get(id)!;
      
-    const data = getData(type);
-    const mesh = create(data);
-    meshCache.set(id, mesh);
+    const dtype = getDataByType(type);
+    const data = create(dtype);
+    meshCache.set(id, data);
 
     console.log('mesh load')
 
-    return mesh;
+    return data;
 }

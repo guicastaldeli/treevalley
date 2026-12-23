@@ -46,7 +46,7 @@ function setup() {
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
-    gl.clearColor(0.2, 0.4, 0.8, 1.0);
+    gl.clearColor(0.2, 0.2, 0.2, 1.0);
 
     camera.init();
     scene.render();
