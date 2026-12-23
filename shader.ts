@@ -15,69 +15,51 @@ let shaderProgram: WebGLProgram | null = null;   export function ShaderProgram()
 /**
  * Load
  */
-async function load(): Promise<WebGLShader | null> {
+async function load(): Promise<WebGLShader[]> {
     try {
         const shaders: Shader[] = [
             { src: 'shader/vert.glsl', type: main.gl.VERTEX_SHADER },
             { src: 'shader/frag.glsl', type: main.gl.FRAGMENT_SHADER }
         ];
     
-        shaders.forEach(async (s) => {
-            const shader = main.gl.createShader(s.type);        if(shader == null) throw new Error('shader null');
-            const src = await fetch(s.src);                     if(src == null) throw new Error('shader src null');
-            if(src.ok) {
-                const res = await src.text();
-                main.gl.shaderSource(shader, res);
-                main.gl.compileShader(shader);
-                if(!main.gl.getShaderParameter(shader, main.gl.COMPILE_STATUS)) throw new Error(`An error occured compiling the shaders: ${main.gl.getShaderInfoLog(shader)}`);
-            }
-        });
-
-        return shaders;
-    } catch {
-        console.error('shader load error');
-        return null;
+        return await Promise.all(shaders.map(async (s) => {
+            const src = await fetch(s.src);                 if(!src.ok) throw new Error(`Failed to fetch ${s.src}: ${src.status})`);
+            const shader = main.gl.createShader(s.type);    if(!shader) throw new Error('Shader null'); 
+            const res = await src.text();
+            
+            main.gl.shaderSource(shader, res);
+            main.gl.compileShader(shader);
+            if(!main.gl.getShaderParameter(shader, main.gl.COMPILE_STATUS)) throw new Error(`An error occured compiling the shaders: ${main.gl.getShaderInfoLog(shader)}`);
+            
+            console.log(`compiled ${s.src}`);
+            return shader;
+        }));
+    } catch(err) {
+        console.error('shader load error', err);
+        return [];
     }
 }
 
 /**
  * Set
  */
-async function set(): Promise<WebGLProgram | null> {
-    const shader = await load();
-    if(shader !== null) {
-        shaderProgram = main.gl.createProgram();
-        if(shaderProgram !== null) {
-            console.log('Shader progam not null');
-            
-            main.gl.attachShader(shaderProgram, shader);
-            main.gl.linkProgram(shaderProgram);
-            if(!main.gl.getProgramParameter(shaderProgram, main.gl.LINK_STATUS)) console.error(`Enable to initialize shader program: ${main.gl.getProgramInfoLog(shaderProgram)}`);
-            
-            return shaderProgram;
-        } else {
-            console.error('program null!');
-            return null;
-        }
-    } else {
-        console.error('set error');
-    }
+async function set(): Promise<WebGLProgram> {
+    const shaders = await load();
+    const program = main.gl.createProgram();    if(!program) throw new Error('Program null');
 
-    return null;
+    shaders.forEach(s => main.gl.attachShader(program, s));
+    main.gl.linkProgram(program);
+    if(!main.gl.getProgramParameter(program, main.gl.LINK_STATUS)) throw new Error(`Link failed: ${main.gl.getProgramInfoLog(program)}`);
+
+    return program;
 }
 
 /**
  * Init
  */
 export async function init(): Promise<void> {
-    if(main.gl == null) {
-        console.error('gl null error');
-        return;
-    }
-
     try {
         shaderProgram = await set();
-        console.log('Shader program created');
     } catch(err) {
         console.error(err);
         return;

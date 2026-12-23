@@ -3,8 +3,8 @@
  * Camera :)
  * 
  *******************/
-import * as main from './main';
-import * as shader from './shader';
+import * as main from './main.js';
+import * as shader from './shader.js';
 import { mat4, vec3 } from "gl-matrix";
 
 export interface Camera {
@@ -30,16 +30,16 @@ let icam: Camera | null = null;
 
 const POS_X = 0.0;
 const POS_Y = 0.0;
-const POS_Z = 0.0;
+const POS_Z = 3.0;
 
 /**
  * Set
  */
 export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
     const p = vec3.fromValues(pos[0], pos[1], pos[2]);
-    const fov = 90 * Math.PI / 180;
-    const yaw = -90;
-    const pitch = 0;
+    const fov = 90.0 * Math.PI / 180;
+    const yaw = -90.0;
+    const pitch = 0.0;
     const near = 0.1;
     const far = 1000.0;
     const front = vec3.fromValues(0, 0, -1);
@@ -51,7 +51,7 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
     const projetionMatrix = mat4.create();
     vec3.cross(right, front, up);
     
-    const cam: Camera = { position: pos, 
+    const cam: Camera = { position: p, 
                             front: front, up: up, right: right, worldUp: worldUp,
                             yaw: yaw, pitch: pitch,
                             fov: fov,
@@ -66,8 +66,9 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
  * Get
  */
 export function get(): Camera {
-    if(!icam) throw new Error('Camera not initialized.');
-    return icam;
+    const val = icam;
+    if(val == null) throw new Error('Camera not initialized.');
+    return val;
 }
 
 /**
@@ -134,9 +135,6 @@ export function update(): void {
  * Init
  */
 export function init() {
-    let cam = get();
-    if(!cam) {
-        cam = set([POS_X, POS_Y, POS_Z]);
-        console.log('Camera initialized!');
-    }
+    set([POS_X, POS_Y, POS_Z]);
+    //console.log('Camera initialized!');
 }

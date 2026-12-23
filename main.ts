@@ -5,6 +5,9 @@
  ***********************************/
 import * as tick from './tick.js';
 import * as shader from './shader.js';
+import * as scene from './scene.js';
+import * as camera from './camera.js';
+import * as mesh from './mesh.js';
 
 export const canvas = <HTMLCanvasElement>document.querySelector('#gl-canvas');
 export const gl = <WebGL2RenderingContext>canvas.getContext('webgl2');
@@ -32,9 +35,10 @@ function resize(): void {
 }
 
 /**
- * Render
+ * Setup
+ * runs once!!!!
  */
-function render() {
+function setup() {
     if(gl === null) throw Error('Unable to initialize WebGL!.');
 
     gl.useProgram(shader.ShaderProgram());
@@ -43,24 +47,33 @@ function render() {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     gl.clearColor(0.2, 0.4, 0.8, 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    camera.init();
+    scene.render();
+}
+
+/**
+ * Frame
+ * runs every (!!!) frame
+ */
+function frame(): void {
+    tick.update();
+    camera.update();
+    scene.update();
+
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    mesh.render();
+    
+    requestAnimationFrame(frame);
 }
 
 /**
  * Run
  */
-async function run(): Promise<void> {
-    tick.update();
-    render();
-    requestAnimationFrame(run);
-}
-
-/**
- * Init
- */
 async function init(): Promise<void> {
     await shader.init();
-    run();
+    setup();
+    frame();
 }
 
 init();

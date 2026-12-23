@@ -1,19 +1,28 @@
-import * as mesh from './mesh';
-import * as camera from './camera';
+import * as mesh from './mesh.js';
+
+let loaded: boolean = false;
+
+/**
+ * Set
+ */
+export function set(): void {
+    mesh.load(1, "cube");
+}
 
 /**
  * Update
  */
 export function update(): void {
-    camera.update();
+    
 }
 
 /**
  * Render
  */
 export function render(): void {
-    camera.init();
-    mesh.render();
+    if(!loaded) {
+        set();
 
-    mesh.load(1, "cube");
+        loaded = true;
+    }
 }

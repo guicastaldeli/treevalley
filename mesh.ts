@@ -4,12 +4,12 @@
  * 
  **********************************/
 
-import * as main from './main';
-import * as shader from './shader';
+import * as main from './main.js';
+import * as shader from './shader.js';
 import { mat4, vec3 } from "gl-matrix";
 
-const bufferMeshes: Map<string, any> = new Map();
-const idToType: Map<number, string> = new Map();
+
+const meshCache: Map<number, Buffer> = new Map();
 
 /************
  * Buffer
@@ -156,26 +156,47 @@ export function getData(type: string): MeshData {
     const val = MeshData[type];
     return val;
 }
-
-// Get Type
-export function getType(id: number) {
-    const val = idToType.get(id);
-    return val;
-}
-
 /**
  * 
  */
 
+// Get Type
+export function getType(id: number) {
+    const val = meshCache.get(id) ?? null;
+    return val;
+}
+
+// Get All
+export function getAll(): Buffer[] {
+    const val = Array.from(meshCache.values());
+    return val;
+}
+
+// Get Id
+export function getId(data: Buffer): number | null {
+    for(const [id, d] of meshCache.entries()) {
+        if(d === data) return id;
+    }
+
+    return null;
+}
+
+// Remove Mesh
+export function remove(id: number): void {
+    const data = meshCache.get(id);
+    if(!data) return;
+    meshCache.delete(id);
+}
+
 /**
  * Create
  */
-function create(data: MeshData, type: string): void {
-    const vao = main.gl.createVertexArray();
-    if(!vao) throw new Error('Failed to create VAO');
+function create(data: MeshData): Buffer {
+    const vao = main.gl.createVertexArray();    if(!vao) throw new Error('Failed to create VAO');
+    main.gl.bindVertexArray(vao);
 
     /* Setup Attribute */
-    function SetupAttribute(name: string, size: number, data: Float32Array | undefined): WebGLShader | undefined {
+    function SetupAttribute(name: string, size: number, data: Float32Array | undefined): WebGLBuffer | undefined {
         if(!data || data.length == 0) return undefined;
 
         const buf = main.gl.createBuffer();
@@ -192,23 +213,21 @@ function create(data: MeshData, type: string): void {
 
         return buf;
     };
-    /**
-     * 
-     */
+    /** */
 
-    const positionBuffer = SetupAttribute('aPos', 3, data.vertices);
+    const positionBuffer = SetupAttribute('aPos', 3, data.vertices);    if(!positionBuffer) throw new Error('Failed to create position buffer!');
     // for later implementation... const normalBuffer = SetupAttribute('aNormal', 3, data.normals)
     // for later implementation... const texCoordBuffer = SetupAttribute('aTexCoord', 2, data.texCoords);
-    const indexBuffer = main.gl.createBuffer();     if(!indexBuffer) throw new Error('Failed to create index buffer!');
+    const indexBuffer = main.gl.createBuffer();                         if(!indexBuffer) throw new Error('Failed to create index buffer!');
 
     main.gl.bindBuffer(main.gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     main.gl.bufferData(main.gl.ELEMENT_ARRAY_BUFFER, data.indices, main.gl.DYNAMIC_DRAW);
-    
+
     main.gl.bindVertexArray(null);
     main.gl.bindBuffer(main.gl.ARRAY_BUFFER, null);
     main.gl.bindBuffer(main.gl.ELEMENT_ARRAY_BUFFER, null);
 
-    const bufferData = {
+    return {
         vao: vao,
         positionBuffer: positionBuffer!,
         indexBuffer: indexBuffer,
@@ -228,18 +247,15 @@ function create(data: MeshData, type: string): void {
         scale: vec3.fromValues(1, 1, 1),
         color: vec3.fromValues(1, 1, 1)
     }
-    if(Array.from(bufferMeshes.values()).includes(type)) {
-        bufferMeshes.set(type, bufferData);
-    }
 }
 
 /**
  * Render
  */
+// Set Render
 export function setRender(data: Buffer): void {
     //const colorLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uColor');
     //main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
-
     const modelMatrix = main.gl.getUniformLocation(shader.ShaderProgram(), 'uModelMatrix'); 
     main.gl.uniformMatrix4fv(modelMatrix, false, data.modelMatrix);
 
@@ -248,8 +264,9 @@ export function setRender(data: Buffer): void {
     main.gl.bindVertexArray(null);
 }
 
+// Render
 export function render(): void {
-    for(const [_, mesh] of bufferMeshes.entries()) {
+    for(const [_, mesh] of meshCache.entries()) {
         setRender(mesh);
     }
 }
@@ -257,12 +274,14 @@ export function render(): void {
 /**
  * Load
  */
-export function load(id: number, type: string): void {
-    if(!Array.from(bufferMeshes.values()).includes(type)) {
-        const data = getData(type);
-        create(data, type);
-    }
-    idToType.set(id, type);
+export function load(id: number, type: string): Buffer {
+    if(meshCache.has(id)) return meshCache.get(id)!;
+     
+    const data = getData(type);
+    const mesh = create(data);
+    meshCache.set(id, mesh);
 
-    // Instanced Meshes soon!/
+    console.log('mesh load')
+
+    return mesh;
 }
