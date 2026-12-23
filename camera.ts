@@ -28,6 +28,10 @@ export interface Camera {
 
 let icam: Camera | null = null;
 
+const POS_X = 0.0;
+const POS_Y = 0.0;
+const POS_Z = 0.0;
+
 /**
  * Set
  */
@@ -112,9 +116,8 @@ function updateMatrices(cam: Camera): void {
     
     mat4.perspective(cam.projectionMatrix, cam.fov, cam.aspect, cam.near, cam.far);
 
-    const viewLoc = main.gl.getUniformLocation(shader.getProgram(), 'uViewMatrix');
-    const projLoc = main.gl.getUniformLocation(shader.getProgram(), 'uProjectionMatrix');
-
+    const viewLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uViewMatrix');
+    const projLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uProjectionMatrix');
     main.gl.uniformMatrix4fv(viewLoc, false, cam.viewMatrix);
     main.gl.uniformMatrix4fv(projLoc, false, cam.projectionMatrix);
 }
@@ -125,4 +128,15 @@ export function update(): void {
     cam.aspect = main.AspectRatio();
 
     updateMatrices(cam);
+}
+
+/**
+ * Init
+ */
+export function init() {
+    let cam = get();
+    if(!cam) {
+        cam = set([POS_X, POS_Y, POS_Z]);
+        console.log('Camera initialized!');
+    }
 }

@@ -168,9 +168,7 @@ export function getType(id: number) {
  */
 
 /**
- * 
  * Create
- * 
  */
 function create(data: MeshData, type: string): void {
     const vao = main.gl.createVertexArray();
@@ -186,7 +184,7 @@ function create(data: MeshData, type: string): void {
         main.gl.bindBuffer(main.gl.ARRAY_BUFFER, buf);
         main.gl.bufferData(main.gl.ARRAY_BUFFER, data, main.gl.DYNAMIC_DRAW);
 
-        const loc = main.gl.getAttribLocation(shader.getProgram(), name);
+        const loc = main.gl.getAttribLocation(shader.ShaderProgram(), name);
         if(loc != -1) {
             main.gl.enableVertexAttribArray(loc);
             main.gl.vertexAttribPointer(loc, size, main.gl.FLOAT, false, 0, 0);
@@ -236,20 +234,24 @@ function create(data: MeshData, type: string): void {
 }
 
 /**
- * 
  * Render
- * 
  */
-export function render(data: Buffer): void {
-    const colorLoc = main.gl.getUniformLocation(shader.getProgram(), 'uColor');
-    main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
+export function setRender(data: Buffer): void {
+    //const colorLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uColor');
+    //main.gl.uniform3fv(colorLoc, data.color ? data.color : vec3.fromValues(0.5, 0.5, 0.5));
 
-    const modelMatrix = main.gl.getUniformLocation(shader.getProgram(), 'uModelMatrix'); 
+    const modelMatrix = main.gl.getUniformLocation(shader.ShaderProgram(), 'uModelMatrix'); 
     main.gl.uniformMatrix4fv(modelMatrix, false, data.modelMatrix);
 
     main.gl.bindVertexArray(data.vao);
     main.gl.drawElements(main.gl.TRIANGLES, data.indexCount, main.gl.UNSIGNED_SHORT, 0);
     main.gl.bindVertexArray(null);
+}
+
+export function render(): void {
+    for(const [_, mesh] of bufferMeshes.entries()) {
+        setRender(mesh);
+    }
 }
 
 /**
