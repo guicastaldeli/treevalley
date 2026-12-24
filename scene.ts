@@ -1,8 +1,14 @@
 import * as tick from './tick.js';
 import * as mesh from './mesh.js';
+import * as user from './user.js';
 
 let loaded: boolean = false;
 
+/**
+ * 
+ * Scene main
+ * 
+ */
 /**
  * Set
  */
@@ -29,6 +35,8 @@ export function update(): void {
     mesh.setRotation(1, angle, 0, 0);
     mesh.setRotation(2, 0, angle, 0);
     mesh.setRotation(3, 0, 0, angle);
+
+    user.update();
 }
 
 /**
@@ -37,7 +45,10 @@ export function update(): void {
 export function render(): void {
     if(!loaded) {
         set();
-
+        user.render();
         loaded = true;
     }
 }
+/**
+ * 
+ */

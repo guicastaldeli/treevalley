@@ -17,10 +17,12 @@ import { mat4, vec3 } from "gl-matrix";
  */
 export interface Camera {
     position: vec3;
+    targetPosition: vec3;
     front: vec3;
     up: vec3;
     right: vec3;
     worldUp: vec3;
+    target: vec3;
 
     yaw: number;
     pitch: number;
@@ -41,7 +43,7 @@ const POS_Y = 0.0;
 const POS_Z = 3.0;
 
 const MOVE_SPEED = 10.0;
-const MOUSE_SENSV = 0.5;
+const MOUSE_SENSV = 1.0;
 
 /**
  * Set
@@ -56,6 +58,8 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
     const front = vec3.fromValues(0, 0, -1);
     const up = vec3.fromValues(0, 1, 0);
     const worldUp = vec3.fromValues(0, 1, 0);
+    const target = vec3.create();
+    const targetPosition = vec3.fromValues(pos[0], pos[1], pos[2]);
     const right = vec3.create();
     const aspect = main.AspectRatio();
     const viewMatrix = mat4.create();
@@ -64,6 +68,7 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
     
     const cam: Camera = { position: p, 
                             front: front, up: up, right: right, worldUp: worldUp,
+                            target: target, targetPosition: targetPosition,
                             yaw: yaw, pitch: pitch,
                             fov: fov,
                             near: near, far: far,
@@ -85,18 +90,33 @@ export function get(): Camera {
 /**
  * Get Position
  */
+// Get Position
 export function getPosition(): vec3 {
     const cam = get();
     const val = cam.position;
     return val;
 }
 
+// Get Target Position
+export function getTargetPosition(): vec3 {
+    const cam = get();
+    const val = cam.targetPosition;
+    return val;
+}
+
 /**
  * Set Position
  */
+// Set Position
 export function setPosition(x: number, y: number, z: number): void {
     const cam = get();
     vec3.set(cam.position, x, y, z);
+}
+
+// Set Target Position
+export function setTargetPosition(x: number, y: number, z: number): void {
+    const cam = get();
+    vec3.set(cam.targetPosition, x, y, z);
 }
 
 /**
@@ -109,10 +129,12 @@ function move(): void {
     const sensv = MOUSE_SENSV;
 
     const modeData = getMode(CurrentMode);
-    /* Front */ if(input.isKeyPressed('w')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.front!, speed);
-    /* Back */  if(input.isKeyPressed('s')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.front!, -speed);
-    /* Right */ if(input.isKeyPressed('d')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.right!, speed);
-    /* Left */  if(input.isKeyPressed('a')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.right!, -speed);
+    /* Front */ if(input.isKeyPressed('w'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.front!, speed);
+    /* Back */  if(input.isKeyPressed('s'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.front!, -speed);
+    /* Right */ if(input.isKeyPressed('d'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.right!, speed);
+    /* Left */  if(input.isKeyPressed('a'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.right!, -speed);
+    /* Down */  if(input.isKeyPressed('shift')) modeData.position[1] -= speed;
+    /* Up */    if(input.isKeyPressed(' '))     modeData.position[1] += speed;
 
     if(input.isPointerLocked) {
         cam.yaw += input.mouseMove.x * sensv;
@@ -152,10 +174,9 @@ export function updateVectors(): void {
 
 // Update Matrices
 function updateMatrices(cam: Camera): void {
-    const t = vec3.create();
-    vec3.add(t, cam.position, cam.front);
-    mat4.lookAt(cam.viewMatrix, cam.position, t, cam.up);
-    
+    vec3.add(cam.target, cam.position, cam.front);
+    mat4.lookAt(cam.viewMatrix, cam.position, cam.target, cam.up);
+
     mat4.perspective(cam.projectionMatrix, cam.fov, cam.aspect, cam.near, cam.far);
 
     const viewLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uViewMatrix');
@@ -172,7 +193,6 @@ export function update(): void {
     updateMode();
     move();
     updateMatrices(cam);
-
 }
 
 /**
@@ -192,6 +212,11 @@ function cfront(): vec3 {
     return f;
 }
 
+function cfront_(): vec3 {
+    const val = vec3.fromValues(0, 0, 0);
+    return val;
+}
+
 // Calc Right
 function cright(): vec3 {
     const cam = get();
@@ -199,6 +224,11 @@ function cright(): vec3 {
     r[1] = 0;
     vec3.normalize(r, r);
     return r;
+}
+
+function cright_(): vec3 {
+    const val = vec3.fromValues(0, 0, 0);
+    return val;
 }
 /**
  * 
@@ -209,18 +239,18 @@ function cright(): vec3 {
  * Mode
  * 
  */
-enum Modes {
-    CLIP_MODE = 'CLIP',
-    USER_MODE = 'USER'
+export enum Modes {
+    CLIP_MODE = 'CLIP_MODE',
+    USER_MODE = 'USER_MODE'
 };
 
 interface ModeData {
-    cameraPosition: vec3;
+    position: vec3;
     front: vec3;
     right: vec3;
 };
 
-let CurrentMode: Modes = Modes.CLIP_MODE;
+export let CurrentMode: Modes = Modes.CLIP_MODE;
 let fw: boolean = false;
 
 // Set Mode
@@ -251,14 +281,14 @@ function updateMode(): void {
 const ModeSet: Record<Modes, ModeData> = {
     // Clip Mode
     [Modes.CLIP_MODE]: {
-        get cameraPosition()    { return get().position },
+        get position()          { return getPosition() },
         get front()             { return cfront() },
         get right()             { return cright() }
     },
     // User Mode
     [Modes.USER_MODE]: {
-        get cameraPosition()    { return get().position },
-        get front()             { return vec3.fromValues(0, 0, 0) },
+        get position()          { return getTargetPosition() },
+        get front()             { return cfront_() },
         get right()             { return cright() }
     }
 }

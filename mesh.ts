@@ -206,6 +206,23 @@ export function setPosition(id: number, x: number, y: number, z: number): void {
     updateModelMatrix(data);
 }
 
+export function setPosition_(id: number, pos: vec3): void {
+    const data = getData(id);
+    if(!data) return;
+
+    vec3.set(data.position, pos[0], pos[1], pos[2]);
+    updateModelMatrix(data);
+}
+
+// Get Position
+export function getPosition(id: number): vec3 {
+    const data = getData(id);
+    if(!data) return vec3.fromValues(0, 0, 0);
+    
+    const val = data.position;
+    return val;
+}
+
 // Set Color
 export function setColor(id: number, color: vec3): void  {
     const data = getData(id);
