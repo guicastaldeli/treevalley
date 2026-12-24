@@ -5,8 +5,8 @@ export const Keys: { [key: string]: boolean } = {};
 export let isPointerLocked: boolean = false;
 export let mouseMove = { x: 0, y: 0 };
 
-// Is Key Pressed
-export function isKeyPressed(key: string): boolean {
+// Key Pressed
+export function KeyPressed(key: string): boolean {
     const val = Keys[key.toLowerCase()] || Keys[key.toUpperCase()] || false;
     return val;
 }

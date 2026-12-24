@@ -7,6 +7,7 @@ import * as main from './main.js';
 import * as tick from './tick.js';
 import * as shader from './shader.js';
 import * as input from './input.js';
+import * as rigidBody from './rigidbody.js';
 import { Enum } from './util/enum.js';
 import { mat4, vec3, vec4 } from "gl-matrix";
 
@@ -40,14 +41,17 @@ export interface Camera {
 }
 
 let icam: Camera | null = null;
+let irigidBody: rigidBody.RigidBody | null = null;
 
-const POS_X = 0.0;
-const POS_Y = 0.0;
-const POS_Z = 3.0;
+export const POS_X = 0.0;
+export const POS_Y = 0.0;
+export const POS_Z = 3.0;
 
 const MOVE_SPEED = 10.0;
 const FOLLOW_SPEED = 6.0;
 const MOUSE_SENSV = 1.0;
+
+export const rigidBodySize = vec3.fromValues(1.0, 3.0, 0.5);
 
 /**
  * Set
@@ -125,6 +129,7 @@ export function setTargetPosition(x: number, y: number, z: number): void {
     const cam = get();
     vec3.set(cam.focus, x, y, z);
     vec3.set(cam.targetPosition, x, y, z);
+    rigidBody.setPosition(x, y, z);
 }
 
 /**
@@ -143,19 +148,29 @@ export function followTarget(x: number, y: number, z: number, distance: number):
  */
 function move(): void {
     const cam = get();
+    const clipMode = CurrentMode === Modes.CLIP_MODE;
 
     const speed = MOVE_SPEED * tick.getDeltaTime();
     const sensv = MOUSE_SENSV;
 
     const modeData = getMode(CurrentMode);
-    /* Front */ if(input.isKeyPressed('w'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.front!, speed);
-    /* Back */  if(input.isKeyPressed('s'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.front!, -speed);
-    /* Right */ if(input.isKeyPressed('d'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.right!, speed);
-    /* Left */  if(input.isKeyPressed('a'))     vec3.scaleAndAdd(modeData.position, modeData.position, modeData.right!, -speed);
-    /* Down */  if(input.isKeyPressed('shift')) modeData.position[1] -= speed;
-    /* Up */    if(input.isKeyPressed(' '))     modeData.position[1] += speed;
+    const dir = vec3.create();
+    /* Front */ if(input.KeyPressed('w'))     vec3.add(dir, dir, modeData.front);
+    /* Back */  if(input.KeyPressed('s'))     vec3.subtract(dir, dir, modeData.front);
+    /* Right */ if(input.KeyPressed('d'))     vec3.add(dir, dir, modeData.right);
+    /* Left */  if(input.KeyPressed('a'))     vec3.sub(dir, dir, modeData.right);
+    if(clipMode) {
+                vec3.scaleAndAdd(modeData.position, modeData.position, dir, speed);
+    /* Down */  if(input.KeyPressed('shift')) modeData.position[1] -= speed;
+    /* Up */    if(input.KeyPressed(' '))     modeData.position[1] += speed;
+    } else {
+        jump();
+        rigidBody.move(dir, MOVE_SPEED);
+        rigidBody.update();
+        vec3.copy(modeData.position, rigidBody.getPosition());
+    }
 
-    if(input.isPointerLocked && CurrentMode == Modes.CLIP_MODE) {
+    if(input.isPointerLocked && clipMode) {
         cam.yaw += input.mouseMove.x * sensv;
         cam.pitch -= input.mouseMove.y * sensv;
 
@@ -168,6 +183,19 @@ function move(): void {
 
     input.mouseMove.x = 0;
     input.mouseMove.y = 0;
+}
+
+/**
+ * Jump
+ */
+function jump(): void {
+    if(CurrentMode !== Modes.USER_MODE) return;
+    if(input.KeyPressed(' ')) rigidBody.isWantsJump(true);
+    if(rigidBody.grounded && !rigidBody.jumping && rigidBody.wantsJump) {
+        rigidBody.get().verticalVel = rigidBody.JUMP_SPEED;
+        rigidBody.isGrounded(false);
+        rigidBody.isJumping(true);
+    }
 }
 
 /**
@@ -226,6 +254,7 @@ export function update(): void {
  */
 export function init() {
     set([POS_X, POS_Y, POS_Z]);
+    rigidBody.init();
     //console.log('Camera initialized!');
 }
 
@@ -280,9 +309,16 @@ interface ModeData {
 export let CurrentMode: Modes = Modes.CLIP_MODE;
 let fw: boolean = false;
 
-// Set Mode
-function setMode(mode: Modes): void {
+// Toggle Mode
+function toggleMode(mode: Modes): void {
     if(CurrentMode == mode) return;
+
+    const v = rigidBody.getVelocity();
+    v[1] = 0.0;
+    rigidBody.setVelocity(v);
+    rigidBody.get().verticalVel = 0.0;
+    rigidBody.isGrounded(false);
+
     console.log(`Mode changed: ${CurrentMode} -> ${mode}`);
     CurrentMode = mode;
 }
@@ -292,12 +328,12 @@ function nextMode(): void {
     const keys = Enum.Keys(Modes) as (keyof typeof Modes)[];
     const curr = keys.findIndex(k => Modes[k] == CurrentMode);
     const next = (curr+1) % keys.length;
-    setMode(Modes[keys[next]]);
+    toggleMode(Modes[keys[next]]);
 }
 
 // Update Mode
 function updateMode(): void {
-    const fd = input.isKeyPressed('f');
+    const fd = input.KeyPressed('f');
     if(fd && !fw) nextMode();
     fw = fd;
 }
