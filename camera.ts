@@ -8,7 +8,7 @@ import * as tick from './tick.js';
 import * as shader from './shader.js';
 import * as input from './input.js';
 import { Enum } from './util/enum.js';
-import { mat4, vec3 } from "gl-matrix";
+import { mat4, vec3, vec4 } from "gl-matrix";
 
 /**
  * 
@@ -19,10 +19,13 @@ export interface Camera {
     position: vec3;
     targetPosition: vec3;
     front: vec3;
+    ufront: vec3;
     up: vec3;
     right: vec3;
+    uright: vec3;
     worldUp: vec3;
     target: vec3;
+    focus: vec3;
 
     yaw: number;
     pitch: number;
@@ -43,6 +46,7 @@ const POS_Y = 0.0;
 const POS_Z = 3.0;
 
 const MOVE_SPEED = 10.0;
+const FOLLOW_SPEED = 6.0;
 const MOUSE_SENSV = 1.0;
 
 /**
@@ -56,19 +60,22 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
     const near = 0.1;
     const far = 1000.0;
     const front = vec3.fromValues(0, 0, -1);
+    const ufront = vec3.fromValues(0, 0, -1);
     const up = vec3.fromValues(0, 1, 0);
     const worldUp = vec3.fromValues(0, 1, 0);
     const target = vec3.create();
+    const focus = vec3.create();
     const targetPosition = vec3.fromValues(pos[0], pos[1], pos[2]);
     const right = vec3.create();
+    const uright = vec3.fromValues(1, 0, 0);
     const aspect = main.AspectRatio();
     const viewMatrix = mat4.create();
     const projetionMatrix = mat4.create();
     vec3.cross(right, front, up);
     
-    const cam: Camera = { position: p, 
-                            front: front, up: up, right: right, worldUp: worldUp,
-                            target: target, targetPosition: targetPosition,
+    const cam: Camera = { position: p, targetPosition: targetPosition,
+                            front: front, ufront: ufront, up: up, right: right, uright: uright, worldUp: worldUp,
+                            target: target, focus: focus,
                             yaw: yaw, pitch: pitch,
                             fov: fov,
                             near: near, far: far,
@@ -116,7 +123,19 @@ export function setPosition(x: number, y: number, z: number): void {
 // Set Target Position
 export function setTargetPosition(x: number, y: number, z: number): void {
     const cam = get();
+    vec3.set(cam.focus, x, y, z);
     vec3.set(cam.targetPosition, x, y, z);
+}
+
+/**
+ * Follow Target
+ */
+export function followTarget(x: number, y: number, z: number, distance: number): void {
+    const cam = get();
+    const t = 1 - Math.exp(-FOLLOW_SPEED * tick.getDeltaTime());
+
+    vec3.lerp(cam.focus, cam.focus, vec3.fromValues(x, y, z), t);
+    vec3.scaleAndAdd(cam.position, cam.focus, cam.ufront, -distance);
 }
 
 /**
@@ -136,7 +155,7 @@ function move(): void {
     /* Down */  if(input.isKeyPressed('shift')) modeData.position[1] -= speed;
     /* Up */    if(input.isKeyPressed(' '))     modeData.position[1] += speed;
 
-    if(input.isPointerLocked) {
+    if(input.isPointerLocked && CurrentMode == Modes.CLIP_MODE) {
         cam.yaw += input.mouseMove.x * sensv;
         cam.pitch -= input.mouseMove.y * sensv;
 
@@ -144,11 +163,11 @@ function move(): void {
         if(cam.pitch > v) cam.pitch = v;
         if(cam.pitch < -v) cam.pitch = -v;
 
-        input.mouseMove.x = 0;
-        input.mouseMove.y = 0;
-
         updateVectors();
     }
+
+    input.mouseMove.x = 0;
+    input.mouseMove.y = 0;
 }
 
 /**
@@ -176,6 +195,7 @@ export function updateVectors(): void {
 function updateMatrices(cam: Camera): void {
     vec3.add(cam.target, cam.position, cam.front);
     mat4.lookAt(cam.viewMatrix, cam.position, cam.target, cam.up);
+    updateTargetView(cam);
 
     mat4.perspective(cam.projectionMatrix, cam.fov, cam.aspect, cam.near, cam.far);
 
@@ -183,6 +203,12 @@ function updateMatrices(cam: Camera): void {
     const projLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uProjectionMatrix');
     main.gl.uniformMatrix4fv(viewLoc, false, cam.viewMatrix);
     main.gl.uniformMatrix4fv(projLoc, false, cam.projectionMatrix);
+}
+
+// Update Target View
+function updateTargetView(cam: Camera): void {
+    if(CurrentMode !== Modes.USER_MODE) return;
+    mat4.lookAt(cam.viewMatrix, cam.position, cam.focus, cam.worldUp);
 }
 
 // Update
@@ -203,7 +229,7 @@ export function init() {
     //console.log('Camera initialized!');
 }
 
-// Calc Front
+// Front
 function cfront(): vec3 {
     const cam = get();
     const f = vec3.clone(cam.front);
@@ -212,12 +238,12 @@ function cfront(): vec3 {
     return f;
 }
 
-function cfront_(): vec3 {
+function zfront(): vec3 {
     const val = vec3.fromValues(0, 0, 0);
     return val;
 }
 
-// Calc Right
+// Right
 function cright(): vec3 {
     const cam = get();
     const r = vec3.clone(cam.right);
@@ -226,8 +252,9 @@ function cright(): vec3 {
     return r;
 }
 
-function cright_(): vec3 {
-    const val = vec3.fromValues(0, 0, 0);
+function uright(): vec3 {
+    const cam = get();
+    const val = cam.uright;
     return val;
 }
 /**
@@ -288,8 +315,8 @@ const ModeSet: Record<Modes, ModeData> = {
     // User Mode
     [Modes.USER_MODE]: {
         get position()          { return getTargetPosition() },
-        get front()             { return cfront_() },
-        get right()             { return cright() }
+        get front()             { return zfront() },
+        get right()             { return uright() }
     }
 }
 

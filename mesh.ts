@@ -230,6 +230,15 @@ export function setColor(id: number, color: vec3): void  {
     vec3.copy(data.color, color);
 }
 
+// Set Scale
+export function setScale(id: number, w: number, h: number, d: number): void {
+    const data = getData(id);
+    if(!data) return;
+
+    vec3.set(data.scale, w, h, d);
+    updateModelMatrix(data);
+}
+
 // Remove
 export function remove(id: number): void {
     const data = meshCache.get(id);
