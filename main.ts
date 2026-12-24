@@ -5,6 +5,7 @@
  ***********************************/
 import * as tick from './tick.js';
 import * as shader from './shader.js';
+import * as input from './input.js';
 import * as scene from './scene.js';
 import * as camera from './camera.js';
 import * as mesh from './mesh.js';
@@ -48,6 +49,7 @@ function setup() {
     gl.depthFunc(gl.LESS);
     gl.clearColor(0.2, 0.2, 0.2, 1.0);
 
+    input.init();
     camera.init();
     scene.render();
 }

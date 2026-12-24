@@ -4,9 +4,17 @@
  * 
  *******************/
 import * as main from './main.js';
+import * as tick from './tick.js';
 import * as shader from './shader.js';
+import * as input from './input.js';
+import { Enum } from './util/enum.js';
 import { mat4, vec3 } from "gl-matrix";
 
+/**
+ * 
+ * Camera main
+ * 
+ */
 export interface Camera {
     position: vec3;
     front: vec3;
@@ -31,6 +39,9 @@ let icam: Camera | null = null;
 const POS_X = 0.0;
 const POS_Y = 0.0;
 const POS_Z = 3.0;
+
+const MOVE_SPEED = 10.0;
+const MOUSE_SENSV = 0.5;
 
 /**
  * Set
@@ -89,6 +100,36 @@ export function setPosition(x: number, y: number, z: number): void {
 }
 
 /**
+ * Move
+ */
+function move(): void {
+    const cam = get();
+
+    const speed = MOVE_SPEED * tick.getDeltaTime();
+    const sensv = MOUSE_SENSV;
+
+    const modeData = getMode(CurrentMode);
+    /* Front */ if(input.isKeyPressed('w')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.front!, speed);
+    /* Back */  if(input.isKeyPressed('s')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.front!, -speed);
+    /* Right */ if(input.isKeyPressed('d')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.right!, speed);
+    /* Left */  if(input.isKeyPressed('a')) vec3.scaleAndAdd(modeData.cameraPosition, modeData.cameraPosition, modeData.right!, -speed);
+
+    if(input.isPointerLocked) {
+        cam.yaw += input.mouseMove.x * sensv;
+        cam.pitch -= input.mouseMove.y * sensv;
+
+        const v = 89.0;
+        if(cam.pitch > v) cam.pitch = v;
+        if(cam.pitch < -v) cam.pitch = -v;
+
+        input.mouseMove.x = 0;
+        input.mouseMove.y = 0;
+
+        updateVectors();
+    }
+}
+
+/**
  * 
  * Update
  * 
@@ -99,9 +140,9 @@ export function updateVectors(): void {
 
     const f = vec3.create();
     const c = Math.PI / 180;
-    f[0] = Math.cos(cam.yaw * c) * Math.cos(cam.pitch * Math.PI / 180);
+    f[0] = Math.cos(cam.yaw * c) * Math.cos(cam.pitch * c);
     f[1] = Math.sin(cam.pitch * c);
-    f[2] = Math.sin(cam.yaw * c) * Math.cos(cam.pitch * Math.PI / 180);
+    f[2] = Math.sin(cam.yaw * c) * Math.cos(cam.pitch * c);
 
     vec3.normalize(cam.front, f);
     vec3.cross(cam.right, cam.front, cam.worldUp);
@@ -127,8 +168,11 @@ function updateMatrices(cam: Camera): void {
 export function update(): void {
     const cam = get();
     cam.aspect = main.AspectRatio();
-
+    
+    updateMode();
+    move();
     updateMatrices(cam);
+
 }
 
 /**
@@ -138,3 +182,94 @@ export function init() {
     set([POS_X, POS_Y, POS_Z]);
     //console.log('Camera initialized!');
 }
+
+// Calc Front
+function cfront(): vec3 {
+    const cam = get();
+    const f = vec3.clone(cam.front);
+    f[1] = 0;
+    vec3.normalize(f, f);
+    return f;
+}
+
+// Calc Right
+function cright(): vec3 {
+    const cam = get();
+    const r = vec3.clone(cam.right);
+    r[1] = 0;
+    vec3.normalize(r, r);
+    return r;
+}
+/**
+ * 
+ */
+
+/**
+ * 
+ * Mode
+ * 
+ */
+enum Modes {
+    CLIP_MODE = 'CLIP',
+    USER_MODE = 'USER'
+};
+
+interface ModeData {
+    cameraPosition: vec3;
+    front: vec3;
+    right: vec3;
+};
+
+let CurrentMode: Modes = Modes.CLIP_MODE;
+let fw: boolean = false;
+
+// Set Mode
+function setMode(mode: Modes): void {
+    if(CurrentMode == mode) return;
+    console.log(`Mode changed: ${CurrentMode} -> ${mode}`);
+    CurrentMode = mode;
+}
+
+// Next Mode
+function nextMode(): void {
+    const keys = Enum.Keys(Modes) as (keyof typeof Modes)[];
+    const curr = keys.findIndex(k => Modes[k] == CurrentMode);
+    const next = (curr+1) % keys.length;
+    setMode(Modes[keys[next]]);
+}
+
+// Update Mode
+function updateMode(): void {
+    const fd = input.isKeyPressed('f');
+    if(fd && !fw) nextMode();
+    fw = fd;
+}
+
+/**********************
+ * Modes
+ *****************/
+const ModeSet: Record<Modes, ModeData> = {
+    // Clip Mode
+    [Modes.CLIP_MODE]: {
+        get cameraPosition()    { return get().position },
+        get front()             { return cfront() },
+        get right()             { return cright() }
+    },
+    // User Mode
+    [Modes.USER_MODE]: {
+        get cameraPosition()    { return get().position },
+        get front()             { return vec3.fromValues(0, 0, 0) },
+        get right()             { return cright() }
+    }
+}
+
+// Get Mode
+function getMode(mode: Modes): ModeData {
+    const val = ModeSet[mode];
+    return val;
+}
+/** */
+
+/**
+ * 
+ */
