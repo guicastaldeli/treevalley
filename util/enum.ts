@@ -5,7 +5,7 @@
  **********************/
 
 export class Enum {
-    Enum() {};
+    constructor() {}
 
     /**
      * Get Enum Keys

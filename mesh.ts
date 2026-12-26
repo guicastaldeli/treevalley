@@ -153,14 +153,14 @@ export const MeshData: Record<string, MeshData> = {
 
 // Get Data
 export function getData(id: number): Buffer | null {
-    const val = meshCache.get(id) ?? null;
-    return val;
+    const v = meshCache.get(id) ?? null;
+    return v;
 }
 
 // Get Data Type
 export function getDataByType(type: string): MeshData {
-    const val = MeshData[type];
-    return val;
+    const v = MeshData[type];
+    return v;
 }
 
 /**
@@ -169,14 +169,14 @@ export function getDataByType(type: string): MeshData {
 
 // Get Type
 export function getType(id: number) {
-    const val = meshCache.get(id) ?? null;
-    return val;
+    const v = meshCache.get(id) ?? null;
+    return v;
 }
 
 // Get All
 export function getAll(): Buffer[] {
-    const val = Array.from(meshCache.values());
-    return val;
+    const v = Array.from(meshCache.values());
+    return v;
 }
 
 // Get Id
@@ -219,8 +219,8 @@ export function getPosition(id: number): vec3 {
     const data = getData(id);
     if(!data) return vec3.fromValues(0, 0, 0);
     
-    const val = data.position;
-    return val;
+    const v = data.position;
+    return v;
 }
 
 // Set Color

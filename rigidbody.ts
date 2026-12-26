@@ -49,9 +49,9 @@ export function set(pos: [number, number, number] = [0, 0, 0]): RigidBody {
  * Get
  */
 export function get(): RigidBody {
-    const val = irb;
+    const v = irb;
     if(val == null) throw new Error('Rigidbody null');
-    return val;
+    return v;
 }
 
 /**
@@ -59,8 +59,8 @@ export function get(): RigidBody {
  */
 export function getPosition(): vec3 {
     const rb = get();
-    const val = rb.position;
-    return val;
+    const v = rb.position;
+    return v;
 }
 
 /**
@@ -76,8 +76,8 @@ export function setPosition(x: number, y: number, z: number): void {
  */
 export function getVelocity(): vec3 {
     const rb = get();
-    const val = rb.velocity;
-    return val;
+    const v = rb.velocity;
+    return v;
 }
 
 /**
@@ -93,8 +93,8 @@ export function setVelocity(vel: vec3): void {
  */
 export function GetSize(): vec3 {
     const rb = get();
-    const val = rb.size;
-    return val;
+    const v = rb.size;
+    return v;
 }
 
 /**

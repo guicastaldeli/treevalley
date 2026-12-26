@@ -93,9 +93,9 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
  * Get
  */
 export function get(): Camera {
-    const val = icam;
+    const v = icam;
     if(val == null) throw new Error('Camera not initialized.');
-    return val;
+    return v;
 }
 
 /**
@@ -104,15 +104,15 @@ export function get(): Camera {
 // Get Position
 export function getPosition(): vec3 {
     const cam = get();
-    const val = cam.position;
-    return val;
+    const v = cam.position;
+    return v;
 }
 
 // Get Target Position
 export function getTargetPosition(): vec3 {
     const cam = get();
-    const val = cam.targetPosition;
-    return val;
+    const v = cam.targetPosition;
+    return v;
 }
 
 /**
@@ -268,8 +268,8 @@ function cfront(): vec3 {
 }
 
 function zfront(): vec3 {
-    const val = vec3.fromValues(0, 0, 0);
-    return val;
+    const v = vec3.fromValues(0, 0, 0);
+    return v;
 }
 
 // Right
@@ -283,8 +283,8 @@ function cright(): vec3 {
 
 function uright(): vec3 {
     const cam = get();
-    const val = cam.uright;
-    return val;
+    const v = cam.uright;
+    return v;
 }
 /**
  * 
@@ -358,8 +358,8 @@ const ModeSet: Record<Modes, ModeData> = {
 
 // Get Mode
 function getMode(mode: Modes): ModeData {
-    const val = ModeSet[mode];
-    return val;
+    const v = ModeSet[mode];
+    return v;
 }
 /** */
 

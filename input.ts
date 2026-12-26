@@ -7,8 +7,8 @@ export let mouseMove = { x: 0, y: 0 };
 
 // Key Pressed
 export function KeyPressed(key: string): boolean {
-    const val = Keys[key.toLowerCase()] || Keys[key.toUpperCase()] || false;
-    return val;
+    const v = Keys[key.toLowerCase()] || Keys[key.toUpperCase()] || false;
+    return v;
 }
 
 // Setup
