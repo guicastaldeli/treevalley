@@ -233,6 +233,119 @@ class StaticCollider extends Collider {
     }
 }
 
+/**
+ * Boundary Collider
+ */
+class BoundaryCollider extends Collider {
+    private distance: number = 0.0;
+    private thickness: number = 1.0;
+    private minHeight: number = 0.0; private maxHeight = 0.0;
+    private center: vec3 = vec3.fromValues(0, 0, 0);
+    private active: boolean = true;
+
+    constructor(distance: number) {
+        super();
+        this.setDistance(distance);
+    }
+
+    // Activate
+    public activate(): void {
+        this.active = true;
+    }
+
+    // Is Active
+    public isActive(): boolean {
+        const v = this.active;
+        return v;
+    }
+
+    // Deactivate
+    public deactivate(): void {
+        this.active = false;
+    }
+
+    // Get BBox
+    public override getBBox(): BBox {
+        const v = 1e9;
+        return new BBox(this.center[0]-this.distance-this.thickness, -v, this.center[2]-this.distance-this.thickness,
+                        this.center[0]+this.distance+this.thickness, v, this.center[2]+this.distance+this.thickness);
+    }
+
+    // Get Id
+    public override getId(): string {
+        const id = "";
+        return id;
+    }
+
+    // Get Min Height
+    public getMinHeight(): number {
+        const v = this.minHeight;
+        return v;
+    }
+
+    // Get Max Height
+    public getMaxHeight(): number {
+        const v = this.maxHeight;
+        return v;
+    }
+
+    // Get Center
+    public getCenter(): vec3 {
+        const v = this.center;
+        return v;
+    }
+
+    // Set Center
+    public setCenter(c: vec3): void {
+        const y = 0.0;
+        this.center = vec3.fromValues(c[0], y, c[2]);
+    }
+
+    // Set Distance
+    public setDistance(d: number): void {
+        this.distance = d;
+        this.minHeight = -d;
+        this.maxHeight = d;
+    }
+
+    // Is Outside Boundary
+    public isOutsideBoundary(p: vec3): boolean {
+        if(!this.active) return false;
+        return Math.abs(p[0]-this.center[0]) > this.distance ||
+                Math.abs(p[2]-this.center[2]) > this.distance;
+    }
+
+    // Get Boundary Distance
+    public getBoundaryDistance(): number {
+        const v = this.distance;
+        return v;
+    }
+
+    // Get Boundary Normal
+    public getBoundaryNormal(p: number): vec3 {
+        const n = vec3.fromValues(0, 0, 0);
+        const l: any = p - (this.center as any);
+        if(Math.abs(l[0]) > this.distance) n[0] = (l[0] > 0) ? 1.0 : -1.0;
+        else if(Math.abs(l[2]) > this.distance) n[2] = (l[2] > 0) ? -1.0 : 1.0;
+        return n;
+    }
+
+    // Get Boundary Far
+    public getBoundaryFar(p: number): number {
+        const l: any = p - (this.center as any);
+        const xf = Math.max(0.0, Math.abs(l[0]) - this.distance);
+        const zf = Math.max(0.0, Math.abs(l[2]) - this.distance);
+        return Math.max(xf, zf);
+    }
+
+    // Update
+    public update(c: vec3, d: number): void {
+        this.setCenter(c);
+        this.setDistance(d);
+        this.activate();
+    }
+}
+
 /********************************
  * 
  * Collision Result
@@ -271,3 +384,21 @@ class CollisionResult {
 /**
  * 
  */
+
+/********************************
+ * 
+ * Collision Manager
+ * 
+ ************/
+interface Entry {
+    rigidBody: RigidBody;
+    type: CollisionType;
+};
+
+const localBoxCache: Map<string, BBox> = new Map();
+const colliders = [];
+const dynamicRigidBody = [];
+const colliderIdSet: Set<string> = new Set();
+const colliderByKey: Map<string, StaticCollider> = new Map();
+
+type onResolved = (a: RigidBody, b: boolean) => void;
