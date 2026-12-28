@@ -15,6 +15,8 @@ const meshCache: Map<number, Buffer> = new Map();
  * Buffer
  **********/
 export interface Buffer {
+    type?: string;
+
     vao: WebGLVertexArrayObject;
     indexCount: number;
     data: MeshData;
@@ -30,6 +32,22 @@ export interface Buffer {
     normalBuffer?: WebGLBuffer;
     texCoordBuffer?: WebGLBuffer;
 }
+/**
+ * 
+ */
+
+/************
+ * Vertex
+ **********/
+export class Vertex {
+    public static px: number; py: number; pz: number;
+    public static nx: number; ny: number; nz: number;
+    public static u: number; v: number;
+    public static r: number; g: number; b: number;
+    
+    public static VertexStride: number = 11;
+    public static Stride = Float32Array.BYTES_PER_ELEMENT * this.VertexStride;
+} 
 /**
  * 
  */
@@ -162,15 +180,29 @@ export function getDataByType(type: string): MeshData {
     const v = MeshData[type];
     return v;
 }
-
 /**
  * 
  */
 
 // Get Type
-export function getType(id: number) {
+export function getType(id: number): Buffer | number {
     const v = meshCache.get(id) ?? null;
+    if(v === null) throw new Error('type err');
     return v;
+}
+
+export function getTypeById(id: number): string {
+    const data = getData(id);
+    if(!data) throw new Error('no data'); 
+    if(!data.type) throw new Error('no type');
+    return data.type;
+}
+
+// Set Type
+export function setType(id: number, type: string): void {
+    const data = getData(id);
+    if(!data) return;
+    data.type = type;
 }
 
 // Get All
@@ -186,6 +218,13 @@ export function getId(data: Buffer): number | null {
     }
 
     return null;
+}
+
+// Get Vertices
+export function getVertices(type: string): Float32Array {
+    const v = MeshData[type];
+    if(!v) throw new Error('vert err');
+    return v.vertices;
 }
 
 // Set Rotation
@@ -350,12 +389,13 @@ export function render(): void {
  */
 export function load(id: number, type: string): Buffer {
     if(meshCache.has(id)) return meshCache.get(id)!;
-     
+    setType(id, type);
+
     const dtype = getDataByType(type);
     const data = create(dtype);
     meshCache.set(id, data);
 
-    console.log('mesh load')
+    console.log('mesh loaded');
 
     return data;
 }

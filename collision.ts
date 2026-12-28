@@ -5,7 +5,11 @@
  *************************/
 
 import { mat4, vec3 } from "gl-matrix";
-import { RigidBody } from "./rigidbody";
+import * as tick from './tick.js';
+import * as camera from './camera.js';
+import * as mesh from './mesh.js';
+import * as rigidBody from './rigidbody.js';
+import { CopySign } from "./util/copysign.js";
 
 /********************************
  * 
@@ -26,8 +30,8 @@ export enum CollisionType {
  * 
  ***********/
 class BBox {
-    public minX: any = 0; public minY: any = 0; public minZ: any = 0;
-    public maxX: any = 0; public maxY: any = 0; public maxZ: any = 0;
+    public minX: any = 0; minY: any = 0; minZ: any = 0;
+    public maxX: any = 0; maxY: any = 0; maxZ: any = 0;
 
     public sizeX: number = this.maxX - this.minX;
     public sizeY: number = this.maxY - this.minY;
@@ -95,7 +99,7 @@ abstract class Collider {
     public setVisible(v: boolean): void {}
     public isVisible(): boolean { return this.visible; }
 
-    public getRigidBody(): RigidBody | null { return null; }
+    public getSRigidBody(): rigidBody.RigidBody | null { return null; }
 
     public clearInstances(): void {}
     public build(): void {}
@@ -226,10 +230,71 @@ class StaticCollider extends Collider {
     }
 
     // Calc Collision
-    public CalcCollision(a: BBox, b: BBox, inst: SCInstance, idx: number): void {
-        const xO = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
-        const yO = Math.min(b.maxY, b.maxY) - Math.max(b.minY, b.minY);
-        const zO = Math.min(b.maxZ, b.maxZ) - Math.max(b.minZ, b.minZ);
+    public CalcCollision(a: BBox, b: BBox, inst: SCInstance, idx: number): CollisionResult {
+        const xo = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+        const yo = Math.min(b.maxY, b.maxY) - Math.max(b.minY, b.minY);
+        const zo = Math.min(b.maxZ, b.maxZ) - Math.max(b.minZ, b.minZ);
+        if(xo <= 0 || yo <= 0 || zo <= 0) {
+            return new CollisionResult(false, vec3.fromValues(0, 0, 0), 0.0,
+                                        this, CollisionType.STATIC_COLLIDER,
+                                        b, inst.id);
+        }
+
+        const m = Math.min(xo, Math.min(yo, zo));
+
+        const v = 0.5;
+        const acx = (a.minX+a.maxX) * v;
+        const acy = (a.minY+a.maxY) * v;
+        const acz = (a.minZ+a.maxZ) * v;
+        const bcx = (b.minX+b.maxX) * v;
+        const bcy = (b.minY+b.maxY) * v;
+        const bcz = (b.minZ+b.maxZ) * v;
+
+        const n = vec3.fromValues(0, 0, 0);
+        if(m == xo)         n[0] = (acx > bcx) ? 1.0 : -1.0;
+        else if(m == yo)    n[1] = (acy > bcy) ? 1.0 : -1.0;
+        else                n[2] = (acz > bcz) ? 1.0 : -1.0;
+
+        return new CollisionResult(true, n, m,
+                                    this, CollisionType.STATIC_COLLIDER,
+                                    b, inst.id)
+    }
+
+    /**
+     * Check Collision
+     */
+    public checkCollision(other: BBox, outResults: CollisionResult[]) {
+        if(this.instanceCount.length == 0) return;
+        if(this.used) this.build();
+
+        const lo = StaticCollider.cellOf(other.minX, other.minY, other.minZ, this.cellSize);
+        const hi = StaticCollider.cellOf(other.maxX, other.maxY, other.maxZ, this.cellSize);
+
+        const c = new Set();
+        for(let x = lo.x; x <= hi.x; x++)
+        for(let y = lo.y; y <= hi.y; y++)
+        for(let z = lo.z; z <= hi.z; z++) {
+            const key = new SCCellKey(x=x, y=y, z=z);
+            const list = this.grid.get(key);
+            if(list === undefined) continue;
+            list.forEach(i => { c.add(i); });
+        }
+
+        c.forEach((idx: any) => {
+            const inst = this.instances[idx];
+            const wb = this.worldBox(inst);
+            if(!other.intersects(wb)) continue;
+            outResults.push(this.CalcCollision(other, wb, inst, idx));
+        });
+    }
+
+    /**
+     * Remove Collider
+     */
+    public removeCollider(instId: number): void {
+        const before = this.instanceCount;
+        this.instances.forEach(i => { if(i.id === instId) this.instances.pop(); });
+        if(this.instanceCount != before) this.used = true;
     }
 }
 
@@ -322,7 +387,7 @@ class BoundaryCollider extends Collider {
     }
 
     // Get Boundary Normal
-    public getBoundaryNormal(p: number): vec3 {
+    public getBoundaryNormal(p: any): vec3 {
         const n = vec3.fromValues(0, 0, 0);
         const l: any = p - (this.center as any);
         if(Math.abs(l[0]) > this.distance) n[0] = (l[0] > 0) ? 1.0 : -1.0;
@@ -331,7 +396,7 @@ class BoundaryCollider extends Collider {
     }
 
     // Get Boundary Far
-    public getBoundaryFar(p: number): number {
+    public getBoundaryFar(p: any): number {
         const l: any = p - (this.center as any);
         const xf = Math.max(0.0, Math.abs(l[0]) - this.distance);
         const zf = Math.max(0.0, Math.abs(l[2]) - this.distance);
@@ -360,7 +425,6 @@ class CollisionResult {
     public otherWorldBox: BBox | undefined;
     public instanceId: any;
 
-    constructor();
     constructor(collided?: boolean, normal?: vec3, depth?: number,
                 otherCollider?: Collider, type?: CollisionType,
                 bbox?: BBox, instanceId?: number)
@@ -391,14 +455,306 @@ class CollisionResult {
  * 
  ************/
 interface Entry {
-    rigidBody: RigidBody;
+    rigidBody: rigidBody.RigidBody;
     type: CollisionType;
 };
 
-const localBoxCache: Map<string, BBox> = new Map();
-const colliders = [];
-const dynamicRigidBody = [];
-const colliderIdSet: Set<string> = new Set();
-const colliderByKey: Map<string, StaticCollider> = new Map();
+const entry: Entry[] = [];
 
-type onResolved = (a: RigidBody, b: boolean) => void;
+let localBoxCache: Map<string, BBox> = new Map();
+let colliders: Collider[] = [];
+let dynamicRigidBody: Entry[] = [];
+let colliderIdSet: Set<string> = new Set();
+let colliderByKey: Map<string, StaticCollider> = new Map();
+
+type or = (a: rigidBody.RigidBody, b: boolean) => void; let or_: or | undefined; export function onResolved(cb: or): void { or_ = cb; }
+
+// Collider Exists
+export function colliderExists(id: string): boolean {
+    const v = colliderIdSet.has(id);
+    return v;
+}
+
+// Has RigidBody
+export function hasRigidBody(rigidBody: rigidBody.RigidBody): boolean {
+    dynamicRigidBody.some(e => e.rigidBody === rigidBody);
+    return false;
+}
+
+// Local Box For
+export function localBoxFor(type: string): BBox {
+    const cached = localBoxCache.get(type);
+    if(cached !== undefined) return cached!;
+
+    const v = 1e30;
+    let xmin = v, ymin = v, zmin = v;
+    let xmax = -v, ymax = -v, zmax = -v;
+
+    const verts = mesh.getVertices(type);
+    if(verts) {
+        const stride = mesh.Vertex.VertexStride;
+        for(let i = 0; i+2 < verts.length; i += stride) {
+            xmin = Math.min(xmin, verts[i+0]); xmax = Math.max(xmax, verts[i+0]);
+            ymin = Math.min(ymin, verts[i+1]); ymax = Math.max(ymax, verts[i+1]);
+            zmin = Math.min(zmin, verts[i+2]); zmax = Math.max(zmax, verts[i+2]);
+        }
+    }
+    if(xmax < xmin) {
+        xmin = ymin = 0;
+        xmax = ymax = 0;
+    }
+
+    const box = new BBox(xmin, ymin, zmin, xmax, ymax, zmax);
+    localBoxCache.set(type, box);
+    return box;
+}
+
+// Get Collider
+export function getCollider(id: string): Collider | null {
+    colliders.find(c => c.getId() === id) ?? null;
+    return null;
+}
+
+// Get Colliders
+export function getColliders(): Collider[] {
+    const v = colliders;
+    return v;
+}
+
+/**
+ * Add Collider
+ */
+export function addCollider(collider: Collider): void {
+    if(collider == null) return;
+    if(colliders.includes(collider)) return;
+    colliders.push(collider);
+}
+
+/**
+ * Build
+ */
+export function build(): void {
+    colliders.forEach(c => { c.build() });
+}
+
+/**
+ * Set
+ */
+export function set(id: number, type: CollisionType): void {
+    switch(type) {
+        case CollisionType.STATIC_COLLIDER: {
+            const typeName = mesh.getTypeById(id);
+            if(typeName === null) return;
+
+            const sid = typeName;
+            let sc = colliderByKey.get(sid);
+            if(!sc) {
+                const local = localBoxFor(typeName);
+                sc = new StaticCollider(local, sid, typeName);
+                colliders.push(sc);
+                colliderByKey.set(sid, sc);
+                colliderIdSet.add(sid);
+            }
+            sc.removeCollider(id);
+            sc.addInstance(id, mesh.getPosition(id));
+            break;
+        }
+        case CollisionType.BOUNDARY_COLLIDER: {
+            const key = "boundary";
+            if(colliderByKey.has(key)) return;
+
+            const v = 100.0;
+            const b = new BoundaryCollider(v);
+            b.setCenter(vec3.fromValues(0, 0, 0));
+            b.setDistance(v);
+
+            colliders.push(b);
+            colliderIdSet.add(key);
+            break;
+        }
+    }
+}
+
+export function set_(type: CollisionType): void {
+    set(0, type);
+}
+
+export function set__(rigidBody: rigidBody.RigidBody, type: CollisionType): void {
+    dynamicRigidBody.forEach((e: any) => { if(e.rigidBody.Equals(rigidBody)) return; });
+    const entry: Entry = { rigidBody, type };
+    dynamicRigidBody.push(entry);
+}
+
+/**
+ * Check Collision
+ */
+export function checkCollision(bbox: BBox): CollisionResult[] {
+    const results: CollisionResult[] = [];
+    colliders.forEach(c => {
+        let b!: BoundaryCollider;
+        let s!: StaticCollider;
+        if(c == b) {
+            if(b.isActive()) {
+                const pos = bbox.center;
+                if(b.isOutsideBoundary(pos)) {
+                    results.push(new CollisionResult(true, 
+                                                    b.getBoundaryNormal(pos), b.getBoundaryFar(pos),
+                                                    b,
+                                                    CollisionType.BOUNDARY_COLLIDER));
+                }
+            }
+        } 
+        else if(c == s) {
+            s.checkCollision(bbox, results);
+        }
+    });
+
+    return results;
+}
+
+/**
+ * Resolve Collision
+ */
+export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions: CollisionResult[]): void {
+    if(collisions.length == 0) {
+        onResolved?.(rb, false);
+        return;
+    }
+
+    collisions.sort((a, b) => b.depth - a.depth);
+
+    let hasStatic = false;
+    let resolved = false;
+
+    collisions.forEach(c => {
+        if(c.otherCollider == null) continue;
+
+        if(c.type == CollisionType.BOUNDARY_COLLIDER) {
+            let b!: BoundaryCollider;
+            if(c.otherCollider === b) {
+                const pos = rigidBody.getPosition();
+                const dist = b.getBoundaryDistance();
+                const center = b.getCenter();
+
+                const localX = pos[0] - center[0];
+                const localZ = pos[2] - center[2];
+
+                if(Math.abs(localX) > dist) pos[0] = center[0] + CopySign(dist, localX);
+                if(Math.abs(localZ) > dist) pos[2] = center[2] + CopySign(dist, localZ);
+
+                const vel = rigidBody.getVelocity();
+                if(c.normal.x != 0.0) vel[0] = 0.0;
+                if(c.normal.z != 0.0) vel[2] = 0.0;
+                rigidBody.setVelocity(vel);
+                rigidBody.setVelocity(pos);
+            }
+            continue;
+        }
+        if(c.type === CollisionType.STATIC_COLLIDER) {
+            if(hasStatic) continue;
+            hasStatic = true;
+
+            const pos = rigidBody.getPosition();
+            const vel = rigidBody.getVelocity();
+            const size = rigidBody.getSize();
+
+            for(let iter = 0; iter < 8; iter++) {
+                const cur = new BBox();
+                cur.setFromCenter(pos, size);
+
+                const hits = checkCollision(cur);
+                let best: CollisionResult | undefined;
+                hits.forEach(h => {
+                    if(h.type != CollisionType.STATIC_COLLIDER) continue;
+                    if(h.depth <= 0.0) continue;
+                    if(best == null || h.depth < best.depth) best = h;
+                });
+                if(best == null) break;
+
+                pos[0] += best.normal.x * best.depth;
+                pos[1] += best.normal.y * best.depth;
+                pos[2] += best.normal.z * best.depth;
+
+                if(best.normal.y > 0.5 && vel[2] <= 0.0) resolved = true;
+                if(Math.abs(best.normal[0]) > 0.5) vel[0] = 0.0;
+                if(Math.abs(best.normal[1]) > 0.5 && vel[2] <= 0.0) vel[2] = 0.0;
+                if(Math.abs(best.normal[2]) > 0.5) vel[2] = 0.0;
+            }
+
+            rigidBody.setVelocity(vel);
+            rigidBody.setPosition_(pos);
+        }
+    });
+
+    onResolved?.(rb, resolved);
+}
+
+export function resolveCollision_(collider: Collider, collisions: CollisionResult[]) {
+    if(collisions.length == 0) return;
+    const srb = collider.getSRigidBody();
+    if(srb == null) return;
+    const bounds = BBox.fromCenter(rigidBody.getPosition(), rigidBody.getSize());
+    resolveCollision(srb, bounds, collisions);
+}
+
+/**
+ * Update
+ */
+export function update(): void {
+    const MAX_DT = 0.05;
+    const MAX_STEP = 0.4;
+
+    const entries = [...dynamicRigidBody];
+    entries.forEach(e => {
+        const rb = e.rigidBody;
+        if(rb == null) continue;
+
+        let dt = tick.getDeltaTime();
+        if(dt < 0.0) dt = 0.0;
+        if(dt > MAX_DT) dt = MAX_DT;
+
+        let vel = rigidBody.getVelocity();
+        let steps = Math.sqrt(vel[0]*vel[0] + vel[1]*vel[1] + vel[2]*vel[2]);
+        steps = Math.min(steps, 64);
+
+        for(let s = 0; s < steps; s++) {
+            vel = rigidBody.getVelocity();
+            rigidBody.setPosition(rigidBody.getPosition()+vel * (dt / steps));
+
+            const bounds = new BBox();
+            bounds.setFromCenter(rigidBody.getPosition(), rigidBody.getSize());
+            const results = checkCollision(bounds);
+            resolveCollision(rb, bounds, results);
+        }
+    });
+}
+
+/**
+ * Remove
+ */
+export function remove(id: number): void {
+    colliders.forEach(c => {
+        let s: StaticCollider;
+        if(c === s!) s.removeCollider(id); 
+    })
+    build();
+}
+
+/**
+ * Clear
+ */
+// Clear
+export function clear() {
+    colliders = [];
+    colliderIdSet.clear();
+    colliderByKey.clear();
+    localBoxCache.clear();
+    dynamicRigidBody = [];
+}
+
+// Clear Colliders
+export function clearColliders(): void {
+    colliders.forEach(c => {
+        c.clearInstances();
+    });
+}

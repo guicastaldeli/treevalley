@@ -50,7 +50,7 @@ export function set(pos: [number, number, number] = [0, 0, 0]): RigidBody {
  */
 export function get(): RigidBody {
     const v = irb;
-    if(val == null) throw new Error('Rigidbody null');
+    if(v == null) throw new Error('Rigidbody null');
     return v;
 }
 
@@ -69,6 +69,11 @@ export function getPosition(): vec3 {
 export function setPosition(x: number, y: number, z: number): void {
     const rb = get();
     vec3.set(rb.position, x, y, z);
+}
+
+export function setPosition_(pos: vec3): void {
+    const rb = get();
+    vec3.set(rb.position, pos[0], pos[1], pos[2]);
 }
 
 /**
@@ -91,7 +96,7 @@ export function setVelocity(vel: vec3): void {
 /**
  * Get Size
  */
-export function GetSize(): vec3 {
+export function getSize(): vec3 {
     const rb = get();
     const v = rb.size;
     return v;

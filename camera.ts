@@ -94,7 +94,7 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
  */
 export function get(): Camera {
     const v = icam;
-    if(val == null) throw new Error('Camera not initialized.');
+    if(v == null) throw new Error('Camera not initialized.');
     return v;
 }
 
