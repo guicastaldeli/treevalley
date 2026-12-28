@@ -280,12 +280,13 @@ class StaticCollider extends Collider {
             list.forEach(i => { c.add(i); });
         }
 
-        c.forEach((idx: any) => {
-            const inst = this.instances[idx];
+        for(const idx of c) {
+            const i: any = idx;
+            const inst = this.instances[i];
             const wb = this.worldBox(inst);
             if(!other.intersects(wb)) continue;
-            outResults.push(this.CalcCollision(other, wb, inst, idx));
-        });
+            outResults.push(this.CalcCollision(other, wb, inst, i));
+        };
     }
 
     /**
@@ -467,7 +468,7 @@ let dynamicRigidBody: Entry[] = [];
 let colliderIdSet: Set<string> = new Set();
 let colliderByKey: Map<string, StaticCollider> = new Map();
 
-type or = (a: rigidBody.RigidBody, b: boolean) => void; let or_: or | undefined; export function onResolved(cb: or): void { or_ = cb; }
+type or = (a: rigidBody.RigidBody, b: boolean) => void; let onResolved: or | undefined; //export function onResolved(cb: or): void { or_ = cb; }
 
 // Collider Exists
 export function colliderExists(id: string): boolean {
@@ -626,7 +627,7 @@ export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions
     let hasStatic = false;
     let resolved = false;
 
-    collisions.forEach(c => {
+    for(const c of collisions) {
         if(c.otherCollider == null) continue;
 
         if(c.type == CollisionType.BOUNDARY_COLLIDER) {
@@ -664,11 +665,11 @@ export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions
 
                 const hits = checkCollision(cur);
                 let best: CollisionResult | undefined;
-                hits.forEach(h => {
+                for(const h of hits) {
                     if(h.type != CollisionType.STATIC_COLLIDER) continue;
                     if(h.depth <= 0.0) continue;
                     if(best == null || h.depth < best.depth) best = h;
-                });
+                };
                 if(best == null) break;
 
                 pos[0] += best.normal.x * best.depth;
@@ -684,7 +685,7 @@ export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions
             rigidBody.setVelocity(vel);
             rigidBody.setPosition_(pos);
         }
-    });
+    };
 
     onResolved?.(rb, resolved);
 }
@@ -705,7 +706,7 @@ export function update(): void {
     const MAX_STEP = 0.4;
 
     const entries = [...dynamicRigidBody];
-    entries.forEach(e => {
+    for(const e of entries) {
         const rb = e.rigidBody;
         if(rb == null) continue;
 
@@ -713,20 +714,20 @@ export function update(): void {
         if(dt < 0.0) dt = 0.0;
         if(dt > MAX_DT) dt = MAX_DT;
 
-        let vel = rigidBody.getVelocity();
+        let vel: any = rigidBody.getVelocity();
         let steps = Math.sqrt(vel[0]*vel[0] + vel[1]*vel[1] + vel[2]*vel[2]);
         steps = Math.min(steps, 64);
 
         for(let s = 0; s < steps; s++) {
             vel = rigidBody.getVelocity();
-            rigidBody.setPosition(rigidBody.getPosition()+vel * (dt / steps));
+            vec3.scaleAndAdd(rb.position, rb.position, vel, dt/steps);
 
             const bounds = new BBox();
             bounds.setFromCenter(rigidBody.getPosition(), rigidBody.getSize());
             const results = checkCollision(bounds);
             resolveCollision(rb, bounds, results);
         }
-    });
+    };
 }
 
 /**
