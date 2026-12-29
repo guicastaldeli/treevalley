@@ -643,14 +643,10 @@ export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionR
                 const center = b.getCenter();
 
                 const localX = pos[0] - center[0];
-                const localZ = pos[2] - center[2];
-
                 if(Math.abs(localX) > dist) pos[0] = center[0] + CopySign(dist, localX);
-                if(Math.abs(localZ) > dist) pos[2] = center[2] + CopySign(dist, localZ);
-
+                
                 const vel = rigidBody.getVelocity();
                 if(c.normal[0] != 0.0) vel[0] = 0.0;
-                if(c.normal[2] != 0.0) vel[2] = 0.0;
                 rigidBody.setVelocity(vel);
             }
             continue;
