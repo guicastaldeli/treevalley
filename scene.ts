@@ -2,20 +2,17 @@ import * as tick from './tick.js';
 import * as mesh from './mesh.js';
 import * as user from './user.js';
 import * as collision from './collision.js';
+import { mat4, vec3 } from "gl-matrix";
 
 let loaded: boolean = false;
 
 /**
- * 
- * Scene main
- * 
- */
-/**
  * Set
  */
 export function set(): void {
-    //collision.set_(collision.CollisionType.BOUNDARY_COLLIDER);
-    
+    const boundary = new collision.BoundaryCollider(5.0);
+    collision.addCollider(boundary);
+
     mesh.load(1, "cube");
     mesh.setPosition(1, -2.0, -1.5, -0.5);
     mesh.setColor(1, [0.3, 0.8, 0.5]);
@@ -35,6 +32,7 @@ export function set(): void {
 /**
  * Update
  */
+// Update
 let angle = 0;
 export function update(): void {
     /*angle+=0.01;

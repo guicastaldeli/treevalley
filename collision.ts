@@ -6,7 +6,6 @@
 
 import { mat4, vec3 } from "gl-matrix";
 import * as tick from './tick.js';
-import * as camera from './camera.js';
 import * as mesh from './mesh.js';
 import * as rigidBody from './rigidbody.js';
 import { CopySign } from "./util/copysign.js";
@@ -307,7 +306,7 @@ class StaticCollider extends Collider {
 /**
  * Boundary Collider
  */
-class BoundaryCollider extends Collider {
+export class BoundaryCollider extends Collider {
     private distance: number = 0.0;
     private thickness: number = 1.0;
     private minHeight: number = 0.0; private maxHeight = 0.0;
@@ -395,17 +394,19 @@ class BoundaryCollider extends Collider {
     // Get Boundary Normal
     public getBoundaryNormal(p: any): vec3 {
         const n = vec3.fromValues(0, 0, 0);
-        const l: any = p - (this.center as any);
-        if(Math.abs(l[0]) > this.distance) n[0] = (l[0] > 0) ? 1.0 : -1.0;
-        else if(Math.abs(l[2]) > this.distance) n[2] = (l[2] > 0) ? -1.0 : 1.0;
+        const lx = p[0] - this.center[0];
+        const lz = p[2] - this.center[2];
+        if(Math.abs(lx) > this.distance) n[0] = lx > 0 ? -1 : 1;
+        if(Math.abs(lz) > this.distance) n[2] = lz > 0 ? -1 : 1;
         return n;
     }
 
     // Get Boundary Far
     public getBoundaryFar(p: any): number {
-        const l: any = p - (this.center as any);
-        const xf = Math.max(0.0, Math.abs(l[0]) - this.distance);
-        const zf = Math.max(0.0, Math.abs(l[2]) - this.distance);
+        const px = p[0] - this.center[0];
+        const pz = p[2] - this.center[2];
+        const xf = Math.max(0, Math.abs(px) - this.distance);
+        const zf = Math.max(0, Math.abs(pz) - this.distance);
         return Math.max(xf, zf);
     }
 
@@ -528,9 +529,6 @@ export function getColliders(): Collider[] {
     return v;
 }
 
-// Get Class Type
-
-
 /**
  * Add Collider
  */
@@ -573,7 +571,7 @@ export function set(id: number, type: CollisionType): void {
             const key = "boundary";
             if(colliderByKey.has(key)) return;
 
-            const v = 100.0;
+            const v = 5.0;
             const b = new BoundaryCollider(v);
             b.setCenter(vec3.fromValues(0, 0, 0));
             b.setDistance(v);
@@ -605,10 +603,9 @@ export function checkCollision(bbox: BBox): CollisionResult[] {
         if(c instanceof BoundaryCollider) {
             if(c.isActive()) {
                 const pos = bbox.center;
-                if(c.isOutsideBoundary(pos)) {
-                    results.push(new CollisionResult(true, 
-                                                    c.getBoundaryNormal(pos), c.getBoundaryFar(pos),
-                                                    c,
+                if(!c.isOutsideBoundary(pos)) {
+                    results.push(new CollisionResult(true,
+                                                    c.getBoundaryNormal(pos), c.getBoundaryFar(pos), c,
                                                     CollisionType.BOUNDARY_COLLIDER));
                 }
             }
@@ -638,9 +635,9 @@ export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionR
     for(const c of collisions) {
         if(c.otherCollider == null) continue;
 
-        if(c.type == CollisionType.BOUNDARY_COLLIDER) {
-            let b!: BoundaryCollider;
-            if(c.otherCollider === b) {
+        if(c.type === CollisionType.BOUNDARY_COLLIDER) {
+            const b = c.otherCollider;
+            if(b instanceof BoundaryCollider) {
                 const pos = rigidBody.getPosition();
                 const dist = b.getBoundaryDistance();
                 const center = b.getCenter();
@@ -652,10 +649,9 @@ export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionR
                 if(Math.abs(localZ) > dist) pos[2] = center[2] + CopySign(dist, localZ);
 
                 const vel = rigidBody.getVelocity();
-                if(c.normal.x != 0.0) vel[0] = 0.0;
-                if(c.normal.z != 0.0) vel[2] = 0.0;
+                if(c.normal[0] != 0.0) vel[0] = 0.0;
+                if(c.normal[2] != 0.0) vel[2] = 0.0;
                 rigidBody.setVelocity(vel);
-                rigidBody.setVelocity(pos);
             }
             continue;
         }
