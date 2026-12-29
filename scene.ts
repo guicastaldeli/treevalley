@@ -1,6 +1,7 @@
 import * as tick from './tick.js';
 import * as mesh from './mesh.js';
 import * as user from './user.js';
+import * as collision from './collision.js';
 
 let loaded: boolean = false;
 
@@ -13,17 +14,22 @@ let loaded: boolean = false;
  * Set
  */
 export function set(): void {
+    //collision.set_(collision.CollisionType.BOUNDARY_COLLIDER);
+    
     mesh.load(1, "cube");
-    mesh.load(2, "cube");
-    mesh.load(3, "cube");
-
-    mesh.setPosition(1, -2.0, 0, 0);
-    mesh.setPosition(2, 0.0, 0, 0);
-    mesh.setPosition(3, 2.0, 0, 0);
-
+    mesh.setPosition(1, -2.0, -1.5, -0.5);
     mesh.setColor(1, [0.3, 0.8, 0.5]);
+    collision.set(1, collision.CollisionType.STATIC_COLLIDER);
+
+    mesh.load(2, "cube");
+    mesh.setPosition(2, 0.0, -1.5, -0.5);
     mesh.setColor(2, [0.3, 0.0, 1.0]);
+    collision.set(2, collision.CollisionType.STATIC_COLLIDER);
+    
+    mesh.load(3, "cube");
+    mesh.setPosition(3, 2.0, -1.5, -0.5);
     mesh.setColor(3, [0.5, 0.0, 0.3]);
+    collision.set(3, collision.CollisionType.STATIC_COLLIDER);
 }
 
 /**
@@ -31,11 +37,11 @@ export function set(): void {
  */
 let angle = 0;
 export function update(): void {
-    angle+=0.01;
+    /*angle+=0.01;
     mesh.setRotation(1, angle, 0, 0);
     mesh.setRotation(2, 0, angle, 0);
     mesh.setRotation(3, 0, 0, angle);
-
+    */
     user.update();
 }
 

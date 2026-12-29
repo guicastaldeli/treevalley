@@ -198,13 +198,6 @@ export function getTypeById(id: number): string {
     return data.type;
 }
 
-// Set Type
-export function setType(id: number, type: string): void {
-    const data = getData(id);
-    if(!data) return;
-    data.type = type;
-}
-
 // Get All
 export function getAll(): Buffer[] {
     const v = Array.from(meshCache.values());
@@ -303,7 +296,7 @@ function updateModelMatrix(mesh: Buffer): void {
 /**
  * Create
  */
-function create(data: MeshData): Buffer {
+function create(data: MeshData, type: string): Buffer {
     const vao = main.gl.createVertexArray();    if(!vao) throw new Error('Failed to create VAO');
     main.gl.bindVertexArray(vao);
 
@@ -340,6 +333,7 @@ function create(data: MeshData): Buffer {
     main.gl.bindBuffer(main.gl.ELEMENT_ARRAY_BUFFER, null);
 
     return {
+        type: type,
         vao: vao,
         positionBuffer: positionBuffer!,
         indexBuffer: indexBuffer,
@@ -389,10 +383,9 @@ export function render(): void {
  */
 export function load(id: number, type: string): Buffer {
     if(meshCache.has(id)) return meshCache.get(id)!;
-    setType(id, type);
 
     const dtype = getDataByType(type);
-    const data = create(dtype);
+    const data = create(dtype, type);
     meshCache.set(id, data);
 
     console.log('mesh loaded');

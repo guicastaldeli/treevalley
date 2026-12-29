@@ -6,7 +6,7 @@ let loaded: boolean = false;
 const User = {
     id: 0,          // User ID
     mesh: "cube",   // User Mesh
-    x: 0.0,         // Position X
+    x: -5.0,         // Position X
     y: -1.0,        // Position Y
     z: -0.5,        // Position Z
     w: 1.0,         // Width

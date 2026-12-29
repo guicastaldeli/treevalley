@@ -40,7 +40,7 @@ class BBox {
 
     public center: vec3 = vec3.fromValues((this.minX+this.maxX)*0.5,
                                             (this.minY+this.maxY)*0.5,
-                                            (this.minZ+this.maxX)*0.5);
+                                            (this.minZ+this.maxZ)*0.5);
 
     constructor(minX?: number, minY?: number, minZ?: number,
             maxX?: number, maxY?: number, maxZ?: number) 
@@ -58,7 +58,7 @@ class BBox {
         
         this.minX = c[0]-hx; this.maxX = c[0]+hx;
         this.minY = c[1]-hy; this.maxY = c[1]+hy;
-        this.maxZ = c[2]-hz; this.maxZ = c[2]+hz;
+        this.minZ = c[2]-hz; this.maxZ = c[2]+hz;
     }
 
     /**
@@ -137,8 +137,8 @@ class StaticCollider extends Collider {
     private readonly type: string;
 
     public instances: SCInstance[] = [];
-    public instanceCount(): number { return this.instances.length; }
-    public grid: Map<SCCellKey, Array<number>> = new Map();
+    public get instanceCount(): number { return this.instances.length; }
+    public grid: Map<string, number[]> = new Map();
     public cellSize: number = 1.0;
     public used: boolean = false;
     
@@ -212,25 +212,29 @@ class StaticCollider extends Collider {
 
     // Build
     public override build(): void {
+        this.buildGrid();
+    }
+
+    private buildGrid(): void {
         this.grid.clear();
-        for(let i = 0; i < this.instanceCount(); i++) {
+        for(let i = 0; i < this.instanceCount; i++) {
             const b = this.worldBox(this.instances[i]);
             const lo = StaticCollider.cellOf(b.minX, b.minY, b.minZ, this.cellSize);
-            const hi = StaticCollider.cellOf(b.maxY, b.maxY, b.maxZ, this.cellSize);
+            const hi = StaticCollider.cellOf(b.maxX, b.maxY, b.maxZ, this.cellSize);
             for(let x = lo.x; x <= hi.x; x++) 
             for(let y = lo.y; y <= hi.y; y++)
             for(let z = lo.z; z <= hi.z; z++) {
-                const key = new SCCellKey(x = x, y = y, z = z);
+                const key = new SCCellKey(x=x, y=y, z=z).toKey();
                 let list = this.grid.get(key);
-                if(!list) this.grid.set(key, list = []);
+                if(list == undefined || !list) this.grid.set(key, list = []);
                 list.push(i);
             }
         }
-        this.used = true;
+        this.used = false;
     }
 
     // Calc Collision
-    public CalcCollision(a: BBox, b: BBox, inst: SCInstance, idx: number): CollisionResult {
+    public calcCollision(a: BBox, b: BBox, inst: SCInstance, idx: number): CollisionResult {
         const xo = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
         const yo = Math.min(b.maxY, b.maxY) - Math.max(b.minY, b.minY);
         const zo = Math.min(b.maxZ, b.maxZ) - Math.max(b.minZ, b.minZ);
@@ -264,28 +268,29 @@ class StaticCollider extends Collider {
      * Check Collision
      */
     public checkCollision(other: BBox, outResults: CollisionResult[]) {
-        if(this.instanceCount.length == 0) return;
-        if(this.used) this.build();
+        if(this.instanceCount == 0) return;
+        if(this.used) this.buildGrid();
 
         const lo = StaticCollider.cellOf(other.minX, other.minY, other.minZ, this.cellSize);
         const hi = StaticCollider.cellOf(other.maxX, other.maxY, other.maxZ, this.cellSize);
 
         const c = new Set();
+
         for(let x = lo.x; x <= hi.x; x++)
         for(let y = lo.y; y <= hi.y; y++)
         for(let z = lo.z; z <= hi.z; z++) {
-            const key = new SCCellKey(x=x, y=y, z=z);
+            const key = new SCCellKey(x=x, y=y, z=z).toKey();
             const list = this.grid.get(key);
             if(list === undefined) continue;
-            list.forEach(i => { c.add(i); });
+            list.forEach(i => c.add(i));
         }
-
+        
         for(const idx of c) {
             const i: any = idx;
             const inst = this.instances[i];
             const wb = this.worldBox(inst);
             if(!other.intersects(wb)) continue;
-            outResults.push(this.CalcCollision(other, wb, inst, i));
+            outResults.push(this.calcCollision(other, wb, inst, i));
         };
     }
 
@@ -437,6 +442,7 @@ class CollisionResult {
             this.otherWorldBox = new BBox();
         }
 
+        console.log()
         this.collided = collided;
         this.normal = normal;
         this.depth = depth;
@@ -468,7 +474,7 @@ let dynamicRigidBody: Entry[] = [];
 let colliderIdSet: Set<string> = new Set();
 let colliderByKey: Map<string, StaticCollider> = new Map();
 
-type or = (a: rigidBody.RigidBody, b: boolean) => void; let onResolved: or | undefined; //export function onResolved(cb: or): void { or_ = cb; }
+type or = (a: rigidBody.RigidBody, b: boolean) => void; export let onResolved: or | undefined; export function onResolved_(cb: or): void { onResolved = cb; }
 
 // Collider Exists
 export function colliderExists(id: string): boolean {
@@ -521,6 +527,9 @@ export function getColliders(): Collider[] {
     const v = colliders;
     return v;
 }
+
+// Get Class Type
+
 
 /**
  * Add Collider
@@ -591,24 +600,23 @@ export function set__(rigidBody: rigidBody.RigidBody, type: CollisionType): void
  */
 export function checkCollision(bbox: BBox): CollisionResult[] {
     const results: CollisionResult[] = [];
-    colliders.forEach(c => {
-        let b!: BoundaryCollider;
-        let s!: StaticCollider;
-        if(c == b) {
-            if(b.isActive()) {
+
+    for(const c of colliders) {
+        if(c instanceof BoundaryCollider) {
+            if(c.isActive()) {
                 const pos = bbox.center;
-                if(b.isOutsideBoundary(pos)) {
+                if(c.isOutsideBoundary(pos)) {
                     results.push(new CollisionResult(true, 
-                                                    b.getBoundaryNormal(pos), b.getBoundaryFar(pos),
-                                                    b,
+                                                    c.getBoundaryNormal(pos), c.getBoundaryFar(pos),
+                                                    c,
                                                     CollisionType.BOUNDARY_COLLIDER));
                 }
             }
         } 
-        else if(c == s) {
-            s.checkCollision(bbox, results);
+        else if(c instanceof StaticCollider) {
+            c.checkCollision(bbox, results);
         }
-    });
+    };
 
     return results;
 }
@@ -616,7 +624,7 @@ export function checkCollision(bbox: BBox): CollisionResult[] {
 /**
  * Resolve Collision
  */
-export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions: CollisionResult[]): void {
+export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionResult[]): void {
     if(collisions.length == 0) {
         onResolved?.(rb, false);
         return;
@@ -663,7 +671,7 @@ export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions
                 const cur = new BBox();
                 cur.setFromCenter(pos, size);
 
-                const hits = checkCollision(cur);
+                const hits = checkCollision(cur);       // checkCollision CollisionManager
                 let best: CollisionResult | undefined;
                 for(const h of hits) {
                     if(h.type != CollisionType.STATIC_COLLIDER) continue;
@@ -672,13 +680,13 @@ export function resolveCollision(rb: rigidBody.RigidBody, bbox: BBox, collisions
                 };
                 if(best == null) break;
 
-                pos[0] += best.normal.x * best.depth;
-                pos[1] += best.normal.y * best.depth;
-                pos[2] += best.normal.z * best.depth;
+                pos[0] += best.normal[0] * best.depth;
+                pos[1] += best.normal[1] * best.depth;
+                pos[2] += best.normal[2] * best.depth;
 
-                if(best.normal.y > 0.5 && vel[2] <= 0.0) resolved = true;
+                if(best.normal.y > 0.5 && vel[1] <= 0.0) resolved = true;
                 if(Math.abs(best.normal[0]) > 0.5) vel[0] = 0.0;
-                if(Math.abs(best.normal[1]) > 0.5 && vel[2] <= 0.0) vel[2] = 0.0;
+                if(Math.abs(best.normal[1]) > 0.5 && vel[1] <= 0.0) vel[1] = 0.0;
                 if(Math.abs(best.normal[2]) > 0.5) vel[2] = 0.0;
             }
 
@@ -694,8 +702,7 @@ export function resolveCollision_(collider: Collider, collisions: CollisionResul
     if(collisions.length == 0) return;
     const srb = collider.getSRigidBody();
     if(srb == null) return;
-    const bounds = BBox.fromCenter(rigidBody.getPosition(), rigidBody.getSize());
-    resolveCollision(srb, bounds, collisions);
+    resolveCollision(srb, collisions);
 }
 
 /**
@@ -725,7 +732,7 @@ export function update(): void {
             const bounds = new BBox();
             bounds.setFromCenter(rigidBody.getPosition(), rigidBody.getSize());
             const results = checkCollision(bounds);
-            resolveCollision(rb, bounds, results);
+            resolveCollision(rb, results);
         }
     };
 }

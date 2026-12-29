@@ -6,9 +6,10 @@
 import * as tick from './tick.js';
 import * as shader from './shader.js';
 import * as input from './input.js';
-import * as scene from './scene.js';
 import * as camera from './camera.js';
 import * as mesh from './mesh.js';
+import * as collision from './collision.js';
+import * as scene from './scene.js';
 
 export const canvas = <HTMLCanvasElement>document.querySelector('#gl-canvas');
 export const gl = <WebGL2RenderingContext>canvas.getContext('webgl2');
@@ -62,6 +63,7 @@ function frame(): void {
     tick.update();
     camera.update();
     scene.update();
+    collision.update();
 
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     mesh.render();

@@ -8,6 +8,7 @@ import * as tick from './tick.js';
 import * as shader from './shader.js';
 import * as input from './input.js';
 import * as rigidBody from './rigidbody.js';
+import * as collision from './collision.js';
 import { Enum } from './util/enum.js';
 import { mat4, vec3 } from "gl-matrix";
 
@@ -41,14 +42,13 @@ export interface Camera {
 }
 
 let icam: Camera | null = null;
-let irigidBody: rigidBody.RigidBody | null = null;
 
 export const POS_X = 0.0;
 export const POS_Y = 0.0;
 export const POS_Z = 3.0;
 
-const MOVE_SPEED = 10.0;
-const FOLLOW_SPEED = 6.0;
+const MOVE_SPEED = 7.0;
+const FOLLOW_SPEED = MOVE_SPEED / 2.0;
 const MOUSE_SENSV = 1.0;
 
 export const rigidBodySize = vec3.fromValues(1.0, 3.0, 0.5);
@@ -87,6 +87,19 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
                             viewMatrix: viewMatrix, projectionMatrix: projetionMatrix };
     icam = cam;
     return cam;
+}
+
+// Set Collision
+function setCollision(): void {
+    const b = rigidBody.get();
+    collision.onResolved_((rb: any, g: any) => {
+        if(rb === b) {
+            rigidBody.jump(g);
+           // rigidBody.isGrounded(g);
+        }
+    });
+    console.log('tsts')
+    collision.set__(b, collision.CollisionType.STATIC_COLLIDER);
 }
 
 /**
@@ -253,8 +266,11 @@ export function update(): void {
  * Init
  */
 export function init() {
+    console.log('tst')
     set([POS_X, POS_Y, POS_Z]);
     rigidBody.init();
+    rigidBody.setSize(rigidBodySize[0], rigidBodySize[1], rigidBodySize[2]);
+    setCollision();
     //console.log('Camera initialized!');
 }
 
