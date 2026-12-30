@@ -41,7 +41,7 @@ export interface Camera {
     projectionMatrix: mat4;
 }
 
-let icam: Camera | null = null;
+let icam: Camera | null = null;     const cam: Camera = get();
 
 export const POS_X = 0.0;
 export const POS_Y = 0.0;
@@ -116,14 +116,12 @@ export function get(): Camera {
  */
 // Get Position
 export function getPosition(): vec3 {
-    const cam = get();
     const v = cam.position;
     return v;
 }
 
 // Get Target Position
 export function getTargetPosition(): vec3 {
-    const cam = get();
     const v = cam.targetPosition;
     return v;
 }
@@ -133,13 +131,11 @@ export function getTargetPosition(): vec3 {
  */
 // Set Position
 export function setPosition(x: number, y: number, z: number): void {
-    const cam = get();
     vec3.set(cam.position, x, y, z);
 }
 
 // Set Target Position
 export function setTargetPosition(x: number, y: number, z: number): void {
-    const cam = get();
     vec3.set(cam.focus, x, y, z);
     vec3.set(cam.targetPosition, x, y, z);
     rigidBody.setPosition(x, y, z);
@@ -149,7 +145,6 @@ export function setTargetPosition(x: number, y: number, z: number): void {
  * Follow Target
  */
 export function followTarget(x: number, y: number, z: number, distance: number): void {
-    const cam = get();
     const t = 1 - Math.exp(-FOLLOW_SPEED * tick.getDeltaTime());
 
     vec3.lerp(cam.focus, cam.focus, vec3.fromValues(x, y, z), t);
@@ -160,7 +155,6 @@ export function followTarget(x: number, y: number, z: number, distance: number):
  * Move
  */
 function move(): void {
-    const cam = get();
     const clipMode = CurrentMode === Modes.CLIP_MODE;
 
     const speed = MOVE_SPEED * tick.getDeltaTime();
@@ -218,8 +212,6 @@ function jump(): void {
  */
 // Update Vectors
 export function updateVectors(): void {
-    const cam = get();
-
     const f = vec3.create();
     const c = Math.PI / 180;
     f[0] = Math.cos(cam.yaw * c) * Math.cos(cam.pitch * c);
@@ -254,7 +246,6 @@ function updateTargetView(cam: Camera): void {
 
 // Update
 export function update(): void {
-    const cam = get();
     cam.aspect = main.AspectRatio();
     
     updateMode();
@@ -276,7 +267,6 @@ export function init() {
 
 // Front
 function cfront(): vec3 {
-    const cam = get();
     const f = vec3.clone(cam.front);
     f[1] = 0;
     vec3.normalize(f, f);
@@ -290,7 +280,6 @@ function zfront(): vec3 {
 
 // Right
 function cright(): vec3 {
-    const cam = get();
     const r = vec3.clone(cam.right);
     r[1] = 0;
     vec3.normalize(r, r);
@@ -298,7 +287,6 @@ function cright(): vec3 {
 }
 
 function uright(): vec3 {
-    const cam = get();
     const v = cam.uright;
     return v;
 }

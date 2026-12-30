@@ -15,7 +15,7 @@ export interface RigidBody {
     size: vec3,
 }
 
-let irb: RigidBody | null = null;
+let irb: RigidBody | null = null;       const rb: RigidBody = get();
 
 export const GRAVITY: number = 30.0;
 export const JUMP_SPEED: number = 9.0;
@@ -58,7 +58,6 @@ export function get(): RigidBody {
  * Get Position
  */
 export function getPosition(): vec3 {
-    const rb = get();
     const v = rb.position;
     return v;
 }
@@ -67,12 +66,10 @@ export function getPosition(): vec3 {
  * Set Position
  */
 export function setPosition(x: number, y: number, z: number): void {
-    const rb = get();
     vec3.set(rb.position, x, y, z);
 }
 
 export function setPosition_(pos: vec3): void {
-    const rb = get();
     vec3.set(rb.position, pos[0], pos[1], pos[2]);
 }
 
@@ -80,7 +77,6 @@ export function setPosition_(pos: vec3): void {
  * Get Velocity
  */
 export function getVelocity(): vec3 {
-    const rb = get();
     const v = rb.velocity;
     return v;
 }
@@ -89,7 +85,6 @@ export function getVelocity(): vec3 {
  * Set Velocity
  */
 export function setVelocity(vel: vec3): void {
-    const rb = get();
     vec3.copy(get().velocity, vel);
 }
 
@@ -97,7 +92,6 @@ export function setVelocity(vel: vec3): void {
  * Get Size
  */
 export function getSize(): vec3 {
-    const rb = get();
     const v = rb.size;
     return v;
 }
@@ -106,7 +100,6 @@ export function getSize(): vec3 {
  * Set Size
  */
 export function setSize(w: number, h: number, d: number): void {
-    const rb = get();
     vec3.set(rb.size, w, h, d);
 }
 
@@ -114,7 +107,6 @@ export function setSize(w: number, h: number, d: number): void {
  * Set Gravity
  */
 export function setGravity() {
-    const rb = get();
     const MAX_FALL = -50.0;
     const grav = GRAVITY * tick.getDeltaTime();
     rb.verticalVel = Math.max(rb.verticalVel - grav, MAX_FALL);
@@ -124,7 +116,6 @@ export function setGravity() {
  * Move
  */
 export function move(dir: vec3, speed: number): void {
-    const rb = get();
     const vel = rb.velocity;
     const d = vec3.fromValues(dir[0], 0, dir[2]);
 
@@ -137,8 +128,6 @@ export function move(dir: vec3, speed: number): void {
  * Jump
  */
 export function jump(g: boolean) {
-    const rb = get();
-
     if(jumping && g) {
         if(rb.verticalVel < 0.0) {
             jumping = false;
@@ -154,7 +143,6 @@ export function jump(g: boolean) {
 export function update(): void {
     const dt = tick.getDeltaTime();
 
-    const rb = get();
     setGravity();
     rb.velocity[1] = rb.verticalVel;
     vec3.scaleAndAdd(rb.position, rb.position, rb.velocity, dt);
