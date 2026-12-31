@@ -15,12 +15,12 @@ export interface RigidBody {
     size: vec3,
 }
 
-let irb: RigidBody | null = null;       export function rb(): RigidBody { if(irb == null) throw new Error('err'); return irb; }
+let irb: RigidBody | null = null;           export function rb(): RigidBody { if(irb == null) throw new Error('err'); return irb; }
 
 export const GRAVITY: number = 30.0;
-export const JUMP_SPEED: number = 9.0;
+export const JUMP_SPEED: number = 19.0;
 
-export let grounded: boolean = false;      export function isGrounded(g: boolean) { grounded = g; }
+export let grounded: boolean = false;      export function isGrounded(g: boolean) { grounded = g; }     export function land(): void { isGrounded(true); isJumping(false); isWantsJump(false); }
 export let jumping: boolean = false;       export function isJumping(j: boolean) { jumping = j; }
 export let wantsJump: boolean = false;     export function isWantsJump(j: boolean) { wantsJump = j; }
 
@@ -44,11 +44,6 @@ export function set(pos: [number, number, number] = [0, 0, 0]): RigidBody {
     irb = rb;
     return rb;
 }
-
-/**
- * Get
- */
-
 
 /**
  * Get Position
@@ -111,6 +106,7 @@ export function setGravity() {
 /**
  * Move
  */
+// Move
 export function move(dir: vec3, speed: number): void {
     const vel = rb().velocity;
     const d = vec3.fromValues(dir[0], 0, dir[2]);
@@ -136,19 +132,19 @@ export function jump(g: boolean) {
 /**
  * Update
  */
+// Update
 export function update(): void {
-    const dt = tick.getDeltaTime();
-
+    grounded = false;
     setGravity();
     rb().velocity[1] = rb().verticalVel;
-    vec3.scaleAndAdd(rb().position, rb().position, rb().velocity, dt);
+}
 
+// Update Ground
+export function updateColl(): void {
     if(rb().position[1] <= floorY) {
         rb().position[1] = floorY;
-        rb().verticalVel = 0;
-        grounded = true;
-        jumping = false;
-        wantsJump = false;
+        rb().verticalVel = 0.0;
+        land();
     }
 }
 

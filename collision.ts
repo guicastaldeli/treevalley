@@ -28,7 +28,13 @@ export enum CollisionType {
  * BBox
  * 
  ***********/
-class BBox {
+enum Axis {
+    X = 0,
+    Y = 1,
+    Z = 2
+};
+
+export class BBox {
     public minX: any = 0; minY: any = 0; minZ: any = 0;
     public maxX: any = 0; maxY: any = 0; maxZ: any = 0;
 
@@ -234,28 +240,17 @@ class StaticCollider extends Collider {
 
     // Calc Collision
     public calcCollision(a: BBox, b: BBox, inst: SCInstance): CollisionResult {
-        const xo = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
-        const yo = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
-        const zo = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
-        if(xo <= 0 || yo <= 0 || zo <= 0) {
-            return new CollisionResult(false, vec3.fromValues(0, 0, 0), 0.0,
-                                        this, CollisionType.STATIC_COLLIDER,
-                                        b, inst.id);
-        }
-
         const v = 0.5;
-        const acx = (a.minX+a.maxX) * v;
-        const acy = (a.minY+a.maxY) * v;
-        const acz = (a.minZ+a.maxZ) * v;
-        const bcx = (b.minX+b.maxX) * v;
-        const bcy = (b.minY+b.maxY) * v;
-        const bcz = (b.minZ+b.maxZ) * v;
+        const acx = (a.minX+a.maxX) * v, bcx = (b.minX+b.maxX) * v;
+        const acy = (a.minY+a.maxY) * v, bcy = (b.minY+b.maxY) * v;
         
+        const px = acx > bcx ? b.maxX - a.minX : a.maxX - b.minX;
+        const py = acy > bcy ? b.maxY - a.minY : a.maxY - b.minY;
+
         const n = vec3.fromValues(0, 0, 0);
-        const m = Math.min(xo, Math.min(yo, zo));
-        if(m == xo)         n[0] = (acx > bcx) ? 1.0 : -1.0;
-        else if(m == yo)    n[1] = (acy > bcy) ? 1.0 : -1.0;
-        else                n[2] = (acz > bcz) ? 1.0 : -1.0;
+        if(px < py)         n[0] = acx > bcx ? 1 : -1;
+        else                n[1] = acy > bcy ? 1 : -1;
+        const m = Math.min(px, py);
 
         return new CollisionResult(true, n, m,
                                     this, CollisionType.STATIC_COLLIDER,
@@ -617,9 +612,25 @@ export function checkCollision(bbox: BBox): CollisionResult[] {
 }
 
 /**
+ * Move Axis
+ */
+function moveAxis(rb: rigidBody.RigidBody, axis: Axis, amount: number): void {
+    if(amount === 0) return;
+    rb.position[axis] += amount;
+
+    const results = checkCollision(BBox.fromCenter(rb.position, rb.size));
+    resolveCollision(rb, results, axis, amount);
+}
+
+/**
  * Resolve Collision
  */
-export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionResult[]): void {
+export function resolveCollision(
+    rb: rigidBody.RigidBody, 
+    collisions: CollisionResult[],
+    axis: Axis,
+    amount: number
+): void {
     if(collisions.length == 0) {
         onResolved?.(rb, false);
         return;
@@ -650,83 +661,41 @@ export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionR
             continue;
         }
         if(c.type === CollisionType.STATIC_COLLIDER) {
-            if(hasStatic) continue;
-            hasStatic = true;
+            const box = c.otherWorldBox!;
+            if(!BBox.fromCenter(rb.position, rb.size).intersects(box)) continue;
 
-            const pos = rigidBody.getPosition();
-            const vel = rigidBody.getVelocity();
-            const size = rigidBody.getSize();
+            const v = 0.001;
+            const min = [box.minX, box.minY, box.minZ];
+            const max = [box.maxX, box.maxY, box.maxZ];
+            const half = rb.size[axis] / 2 + v;
+            rb.position[axis] = amount > 0 ? min[axis] - half : max[axis] + half;
 
-            for(let iter = 0; iter < 8; iter++) {
-                const cur = new BBox();
-                cur.setFromCenter(pos, size);
-
-                const hits = checkCollision(cur);       // checkCollision CollisionManager
-                let best: CollisionResult | undefined;
-                for(const h of hits) {
-                    if(h.type != CollisionType.STATIC_COLLIDER) continue;
-                    if(h.depth <= 0.0) continue;
-                    if(best == null || h.depth < best.depth) best = h;
-                };
-                if(best == null) break;
-
-                pos[0] += best.normal[0] * best.depth;
-                pos[1] += best.normal[1] * best.depth;
-                pos[2] += best.normal[2] * best.depth;
-
-                if(best.normal[1] > 0.5 && vel[1] <= 0.0) {
-                    resolved = true;
-                    rb.verticalVel = 0.0;
-                }
-                if(Math.abs(best.normal[0]) > 0.5) vel[0] = 0.0;
-                if(Math.abs(best.normal[1]) > 0.5 && vel[1] <= 0.0) vel[1] = 0.0;
-                if(Math.abs(best.normal[2]) > 0.5) vel[2] = 0.0;
+            if(axis === 1) {
+                if(amount < 0) rigidBody.land();
+                rb.verticalVel = 0;
             }
-
-            rigidBody.setVelocity(vel);
-            rigidBody.setPosition_(pos);
         }
     };
 
     onResolved?.(rb, resolved);
 }
 
-export function resolveCollision_(collider: Collider, collisions: CollisionResult[]) {
-    if(collisions.length == 0) return;
-    const srb = collider.getSRigidBody();
-    if(srb == null) return;
-    resolveCollision(srb, collisions);
-}
-
 /**
  * Update
  */
 export function update(): void {
-    const MAX_DT = 0.05;
+    const t = 0.05;
+    const dt = Math.min(tick.getDeltaTime(), t);
 
-    const entries = [...dynamicRigidBody];
-    for(const e of entries) {
-        const rb = e.rigidBody;
-        if(rb == null) continue;
+    for(const { rigidBody: rb } of dynamicRigidBody) {
+        moveAxis(rb, Axis.X, rb.velocity[0] * dt);
+        moveAxis(rb, Axis.Z, rb.velocity[2] * dt);
+        moveAxis(rb, Axis.Y, rb.verticalVel * dt);
 
-        let dt = tick.getDeltaTime();
-        if(dt < 0.0) dt = 0.0;
-        if(dt > MAX_DT) dt = MAX_DT;
+        rigidBody.updateColl();
+        onResolved?.(rb, rigidBody.grounded);
+    }
 
-        let vel: any = rigidBody.getVelocity();
-        let steps = Math.sqrt(vel[0]*vel[0] + vel[1]*vel[1] + vel[2]*vel[2]);
-        steps = Math.min(steps, 64);
-
-        for(let s = 0; s < steps; s++) {
-            vel = rigidBody.getVelocity();
-            vec3.scaleAndAdd(rb.position, rb.position, vel, dt/steps);
-
-            const bounds = new BBox();
-            bounds.setFromCenter(rigidBody.getPosition(), rigidBody.getSize());
-            const results = checkCollision(bounds);
-            resolveCollision(rb, results);
-        }
-    };
 }
 
 /**
