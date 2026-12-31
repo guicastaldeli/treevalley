@@ -14,17 +14,17 @@ export function set(): void {
     collision.addCollider(boundary);
 
     mesh.load(1, "cube");
-    mesh.setPosition(1, -2.0, -1.5, -0.5);
+    mesh.setPosition(1, 0.0, -2.5, -0.5);
     mesh.setColor(1, [0.3, 0.8, 0.5]);
     collision.set(1, collision.CollisionType.STATIC_COLLIDER);
 
     mesh.load(2, "cube");
-    mesh.setPosition(2, 0.0, -1.5, -0.5);
+    mesh.setPosition(2, 1.0, -2.5, -0.5);
     mesh.setColor(2, [0.3, 0.0, 1.0]);
     collision.set(2, collision.CollisionType.STATIC_COLLIDER);
     
     mesh.load(3, "cube");
-    mesh.setPosition(3, 2.0, -1.5, -0.5);
+    mesh.setPosition(3, 2.0, -2.5, -0.5);
     mesh.setColor(3, [0.5, 0.0, 0.3]);
     collision.set(3, collision.CollisionType.STATIC_COLLIDER);
 }

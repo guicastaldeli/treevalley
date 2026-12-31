@@ -41,7 +41,7 @@ export interface Camera {
     projectionMatrix: mat4;
 }
 
-let icam: Camera | null = null;     const cam: Camera = get();
+let icam: Camera | null = null;     export function cam(): Camera { if(icam == null) throw new Error('err'); return icam; }
 
 export const POS_X = 0.0;
 export const POS_Y = 0.0;
@@ -91,24 +91,14 @@ export function set(pos: [number, number, number] = [0, 0, 0]): Camera {
 
 // Set Collision
 function setCollision(): void {
-    const b = rigidBody.get();
+    const b = rigidBody.rb();
     collision.onResolved_((rb: any, g: any) => {
         if(rb === b) {
             rigidBody.jump(g);
-           // rigidBody.isGrounded(g);
+            //rigidBody.isGrounded(g);
         }
     });
-    console.log('tsts')
     collision.set__(b, collision.CollisionType.STATIC_COLLIDER);
-}
-
-/**
- * Get
- */
-export function get(): Camera {
-    const v = icam;
-    if(v == null) throw new Error('Camera not initialized.');
-    return v;
 }
 
 /**
@@ -116,13 +106,13 @@ export function get(): Camera {
  */
 // Get Position
 export function getPosition(): vec3 {
-    const v = cam.position;
+    const v = cam().position;
     return v;
 }
 
 // Get Target Position
 export function getTargetPosition(): vec3 {
-    const v = cam.targetPosition;
+    const v = cam().targetPosition;
     return v;
 }
 
@@ -131,13 +121,13 @@ export function getTargetPosition(): vec3 {
  */
 // Set Position
 export function setPosition(x: number, y: number, z: number): void {
-    vec3.set(cam.position, x, y, z);
+    vec3.set(cam().position, x, y, z);
 }
 
 // Set Target Position
 export function setTargetPosition(x: number, y: number, z: number): void {
-    vec3.set(cam.focus, x, y, z);
-    vec3.set(cam.targetPosition, x, y, z);
+    vec3.set(cam().focus, x, y, z);
+    vec3.set(cam().targetPosition, x, y, z);
     rigidBody.setPosition(x, y, z);
 }
 
@@ -147,8 +137,8 @@ export function setTargetPosition(x: number, y: number, z: number): void {
 export function followTarget(x: number, y: number, z: number, distance: number): void {
     const t = 1 - Math.exp(-FOLLOW_SPEED * tick.getDeltaTime());
 
-    vec3.lerp(cam.focus, cam.focus, vec3.fromValues(x, y, z), t);
-    vec3.scaleAndAdd(cam.position, cam.focus, cam.ufront, -distance);
+    vec3.lerp(cam().focus, cam().focus, vec3.fromValues(x, y, z), t);
+    vec3.scaleAndAdd(cam().position, cam().focus, cam().ufront, -distance);
 }
 
 /**
@@ -178,12 +168,12 @@ function move(): void {
     }
 
     if(input.isPointerLocked && clipMode) {
-        cam.yaw += input.mouseMove.x * sensv;
-        cam.pitch -= input.mouseMove.y * sensv;
+        cam().yaw += input.mouseMove.x * sensv;
+        cam().pitch -= input.mouseMove.y * sensv;
 
         const v = 89.0;
-        if(cam.pitch > v) cam.pitch = v;
-        if(cam.pitch < -v) cam.pitch = -v;
+        if(cam().pitch > v) cam().pitch = v;
+        if(cam().pitch < -v) cam().pitch = -v;
 
         updateVectors();
     }
@@ -199,7 +189,7 @@ function jump(): void {
     if(CurrentMode !== Modes.USER_MODE) return;
     if(input.KeyPressed(' ')) rigidBody.isWantsJump(true);
     if(rigidBody.grounded && !rigidBody.jumping && rigidBody.wantsJump) {
-        rigidBody.get().verticalVel = rigidBody.JUMP_SPEED;
+        rigidBody.rb().verticalVel = rigidBody.JUMP_SPEED;
         rigidBody.isGrounded(false);
         rigidBody.isJumping(true);
     }
@@ -214,43 +204,43 @@ function jump(): void {
 export function updateVectors(): void {
     const f = vec3.create();
     const c = Math.PI / 180;
-    f[0] = Math.cos(cam.yaw * c) * Math.cos(cam.pitch * c);
-    f[1] = Math.sin(cam.pitch * c);
-    f[2] = Math.sin(cam.yaw * c) * Math.cos(cam.pitch * c);
+    f[0] = Math.cos(cam().yaw * c) * Math.cos(cam().pitch * c);
+    f[1] = Math.sin(cam().pitch * c);
+    f[2] = Math.sin(cam().yaw * c) * Math.cos(cam().pitch * c);
 
-    vec3.normalize(cam.front, f);
-    vec3.cross(cam.right, cam.front, cam.worldUp);
-    vec3.cross(cam.up, cam.right, cam.front);
-    vec3.normalize(cam.up, cam.up);
+    vec3.normalize(cam().front, f);
+    vec3.cross(cam().right, cam().front, cam().worldUp);
+    vec3.cross(cam().up, cam().right, cam().front);
+    vec3.normalize(cam().up, cam().up);
 }
 
 // Update Matrices
-function updateMatrices(cam: Camera): void {
-    vec3.add(cam.target, cam.position, cam.front);
-    mat4.lookAt(cam.viewMatrix, cam.position, cam.target, cam.up);
-    updateTargetView(cam);
+function updateMatrices(c: Camera): void {
+    vec3.add(c.target, c.position, c.front);
+    mat4.lookAt(c.viewMatrix, c.position, c.target, c.up);
+    updateTargetView(c);
 
-    mat4.perspective(cam.projectionMatrix, cam.fov, cam.aspect, cam.near, cam.far);
+    mat4.perspective(c.projectionMatrix, c.fov, c.aspect, c.near, c.far);
 
     const viewLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uViewMatrix');
     const projLoc = main.gl.getUniformLocation(shader.ShaderProgram(), 'uProjectionMatrix');
-    main.gl.uniformMatrix4fv(viewLoc, false, cam.viewMatrix);
-    main.gl.uniformMatrix4fv(projLoc, false, cam.projectionMatrix);
+    main.gl.uniformMatrix4fv(viewLoc, false, c.viewMatrix);
+    main.gl.uniformMatrix4fv(projLoc, false, c.projectionMatrix);
 }
 
 // Update Target View
-function updateTargetView(cam: Camera): void {
+function updateTargetView(c: Camera): void {
     if(CurrentMode !== Modes.USER_MODE) return;
-    mat4.lookAt(cam.viewMatrix, cam.position, cam.focus, cam.worldUp);
+    mat4.lookAt(c.viewMatrix, c.position, c.focus, c.worldUp);
 }
 
 // Update
 export function update(): void {
-    cam.aspect = main.AspectRatio();
+    cam().aspect = main.AspectRatio();
     
     updateMode();
     move();
-    updateMatrices(cam);
+    updateMatrices(cam());
 }
 
 /**
@@ -267,7 +257,7 @@ export function init() {
 
 // Front
 function cfront(): vec3 {
-    const f = vec3.clone(cam.front);
+    const f = vec3.clone(cam().front);
     f[1] = 0;
     vec3.normalize(f, f);
     return f;
@@ -280,14 +270,14 @@ function zfront(): vec3 {
 
 // Right
 function cright(): vec3 {
-    const r = vec3.clone(cam.right);
+    const r = vec3.clone(cam().right);
     r[1] = 0;
     vec3.normalize(r, r);
     return r;
 }
 
 function uright(): vec3 {
-    const v = cam.uright;
+    const v = cam().uright;
     return v;
 }
 /**
@@ -320,7 +310,7 @@ function toggleMode(mode: Modes): void {
     const v = rigidBody.getVelocity();
     v[1] = 0.0;
     rigidBody.setVelocity(v);
-    rigidBody.get().verticalVel = 0.0;
+    rigidBody.rb().verticalVel = 0.0;
     rigidBody.isGrounded(false);
 
     console.log(`Mode changed: ${CurrentMode} -> ${mode}`);

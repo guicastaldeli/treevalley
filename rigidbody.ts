@@ -15,7 +15,7 @@ export interface RigidBody {
     size: vec3,
 }
 
-let irb: RigidBody | null = null;       const rb: RigidBody = get();
+let irb: RigidBody | null = null;       export function rb(): RigidBody { if(irb == null) throw new Error('err'); return irb; }
 
 export const GRAVITY: number = 30.0;
 export const JUMP_SPEED: number = 9.0;
@@ -48,17 +48,13 @@ export function set(pos: [number, number, number] = [0, 0, 0]): RigidBody {
 /**
  * Get
  */
-export function get(): RigidBody {
-    const v = irb;
-    if(v == null) throw new Error('Rigidbody null');
-    return v;
-}
+
 
 /**
  * Get Position
  */
 export function getPosition(): vec3 {
-    const v = rb.position;
+    const v = rb().position;
     return v;
 }
 
@@ -66,18 +62,18 @@ export function getPosition(): vec3 {
  * Set Position
  */
 export function setPosition(x: number, y: number, z: number): void {
-    vec3.set(rb.position, x, y, z);
+    vec3.set(rb().position, x, y, z);
 }
 
 export function setPosition_(pos: vec3): void {
-    vec3.set(rb.position, pos[0], pos[1], pos[2]);
+    vec3.set(rb().position, pos[0], pos[1], pos[2]);
 }
 
 /**
  * Get Velocity
  */
 export function getVelocity(): vec3 {
-    const v = rb.velocity;
+    const v = rb().velocity;
     return v;
 }
 
@@ -85,14 +81,14 @@ export function getVelocity(): vec3 {
  * Set Velocity
  */
 export function setVelocity(vel: vec3): void {
-    vec3.copy(get().velocity, vel);
+    vec3.copy(rb().velocity, vel);
 }
 
 /**
  * Get Size
  */
 export function getSize(): vec3 {
-    const v = rb.size;
+    const v = rb().size;
     return v;
 }
 
@@ -100,7 +96,7 @@ export function getSize(): vec3 {
  * Set Size
  */
 export function setSize(w: number, h: number, d: number): void {
-    vec3.set(rb.size, w, h, d);
+    vec3.set(rb().size, w, h, d);
 }
 
 /**
@@ -109,14 +105,14 @@ export function setSize(w: number, h: number, d: number): void {
 export function setGravity() {
     const MAX_FALL = -50.0;
     const grav = GRAVITY * tick.getDeltaTime();
-    rb.verticalVel = Math.max(rb.verticalVel - grav, MAX_FALL);
+    rb().verticalVel = Math.max(rb().verticalVel - grav, MAX_FALL);
 }
 
 /**
  * Move
  */
 export function move(dir: vec3, speed: number): void {
-    const vel = rb.velocity;
+    const vel = rb().velocity;
     const d = vec3.fromValues(dir[0], 0, dir[2]);
 
     vec3.normalize(d, d);
@@ -129,7 +125,7 @@ export function move(dir: vec3, speed: number): void {
  */
 export function jump(g: boolean) {
     if(jumping && g) {
-        if(rb.verticalVel < 0.0) {
+        if(rb().verticalVel < 0.0) {
             jumping = false;
             grounded = false;
             wantsJump = false;
@@ -144,12 +140,12 @@ export function update(): void {
     const dt = tick.getDeltaTime();
 
     setGravity();
-    rb.velocity[1] = rb.verticalVel;
-    vec3.scaleAndAdd(rb.position, rb.position, rb.velocity, dt);
+    rb().velocity[1] = rb().verticalVel;
+    vec3.scaleAndAdd(rb().position, rb().position, rb().velocity, dt);
 
-    if(rb.position[1] <= floorY) {
-        rb.position[1] = floorY;
-        rb.verticalVel = 0;
+    if(rb().position[1] <= floorY) {
+        rb().position[1] = floorY;
+        rb().verticalVel = 0;
         grounded = true;
         jumping = false;
         wantsJump = false;

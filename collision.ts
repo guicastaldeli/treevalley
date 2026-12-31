@@ -191,22 +191,22 @@ class StaticCollider extends Collider {
     }
 
     // Cell Of
-    public static cellOf(x: number, y: number, z: number, cell: number): SCCellKey {
+    public static cellOf(x: number, y: number, z: number, cell: number): SCCellKey { 
         return new SCCellKey(
-            Math.floor(x/cell),
-            Math.floor(y/cell),
-            Math.floor(z/cell)
+            x=Math.floor(x/cell),
+            y=Math.floor(y/cell),
+            z=Math.floor(z/cell)
         );
     }
 
     // World Box
     public worldBox(inst: SCInstance): BBox {
-        return new BBox(inst.position[0]+this.localBox.minX,
-                        inst.position[1]+this.localBox.minY,
-                        inst.position[2]+this.localBox.minZ,
-                        inst.position[0]+this.localBox.maxX,
-                        inst.position[1]+this.localBox.maxY,
-                        inst.position[2]+this.localBox.maxZ);
+        return new BBox(/*Min*/ inst.position[0]+this.localBox.minX,
+                                inst.position[1]+this.localBox.minY,
+                                inst.position[2]+this.localBox.minZ,
+                        /*Max*/ inst.position[0]+this.localBox.maxX,
+                                inst.position[1]+this.localBox.maxY,
+                                inst.position[2]+this.localBox.maxZ);
     }
 
     // Build
@@ -233,17 +233,15 @@ class StaticCollider extends Collider {
     }
 
     // Calc Collision
-    public calcCollision(a: BBox, b: BBox, inst: SCInstance, idx: number): CollisionResult {
+    public calcCollision(a: BBox, b: BBox, inst: SCInstance): CollisionResult {
         const xo = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
-        const yo = Math.min(b.maxY, b.maxY) - Math.max(b.minY, b.minY);
-        const zo = Math.min(b.maxZ, b.maxZ) - Math.max(b.minZ, b.minZ);
+        const yo = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+        const zo = Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ);
         if(xo <= 0 || yo <= 0 || zo <= 0) {
             return new CollisionResult(false, vec3.fromValues(0, 0, 0), 0.0,
                                         this, CollisionType.STATIC_COLLIDER,
                                         b, inst.id);
         }
-
-        const m = Math.min(xo, Math.min(yo, zo));
 
         const v = 0.5;
         const acx = (a.minX+a.maxX) * v;
@@ -252,8 +250,9 @@ class StaticCollider extends Collider {
         const bcx = (b.minX+b.maxX) * v;
         const bcy = (b.minY+b.maxY) * v;
         const bcz = (b.minZ+b.maxZ) * v;
-
+        
         const n = vec3.fromValues(0, 0, 0);
+        const m = Math.min(xo, Math.min(yo, zo));
         if(m == xo)         n[0] = (acx > bcx) ? 1.0 : -1.0;
         else if(m == yo)    n[1] = (acy > bcy) ? 1.0 : -1.0;
         else                n[2] = (acz > bcz) ? 1.0 : -1.0;
@@ -289,7 +288,7 @@ class StaticCollider extends Collider {
             const inst = this.instances[i];
             const wb = this.worldBox(inst);
             if(!other.intersects(wb)) continue;
-            outResults.push(this.calcCollision(other, wb, inst, i));
+            outResults.push(this.calcCollision(other, wb, inst));
         };
     }
 
@@ -443,7 +442,6 @@ class CollisionResult {
             this.otherWorldBox = new BBox();
         }
 
-        console.log()
         this.collided = collided;
         this.normal = normal;
         this.depth = depth;
@@ -508,11 +506,11 @@ export function localBoxFor(type: string): BBox {
         }
     }
     if(xmax < xmin) {
-        xmin = ymin = 0;
-        xmax = ymax = 0;
+        xmin = ymin = zmin = 0;
+        xmax = ymax = zmax = 0;
     }
 
-    const box = new BBox(xmin, ymin, zmin, xmax, ymax, zmax);
+    const box = new BBox(/*Min*/xmin, ymin, zmin, /*Max*/xmax, ymax, zmax);
     localBoxCache.set(type, box);
     return box;
 }
@@ -676,7 +674,10 @@ export function resolveCollision(rb: rigidBody.RigidBody, collisions: CollisionR
                 pos[1] += best.normal[1] * best.depth;
                 pos[2] += best.normal[2] * best.depth;
 
-                if(best.normal.y > 0.5 && vel[1] <= 0.0) resolved = true;
+                if(best.normal[1] > 0.5 && vel[1] <= 0.0) {
+                    resolved = true;
+                    rb.verticalVel = 0.0;
+                }
                 if(Math.abs(best.normal[0]) > 0.5) vel[0] = 0.0;
                 if(Math.abs(best.normal[1]) > 0.5 && vel[1] <= 0.0) vel[1] = 0.0;
                 if(Math.abs(best.normal[2]) > 0.5) vel[2] = 0.0;
@@ -702,7 +703,6 @@ export function resolveCollision_(collider: Collider, collisions: CollisionResul
  */
 export function update(): void {
     const MAX_DT = 0.05;
-    const MAX_STEP = 0.4;
 
     const entries = [...dynamicRigidBody];
     for(const e of entries) {
