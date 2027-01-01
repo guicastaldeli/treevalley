@@ -52,6 +52,7 @@ function setup() {
 
     input.init();
     camera.init();
+    scene.init();
     scene.render();
 }
 

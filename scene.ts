@@ -3,6 +3,9 @@ import * as mesh from './mesh.js';
 import * as user from './user.js';
 import * as collision from './collision.js';
 import { mat4, vec3 } from "gl-matrix";
+import { Level } from './level.js';
+
+let level: Level;
 
 let loaded: boolean = false;
 
@@ -10,7 +13,7 @@ let loaded: boolean = false;
  * Set
  */
 export function set(): void {
-    const boundary = new collision.BoundaryCollider(5.0);
+    /*const boundary = new collision.BoundaryCollider(5.0);
     collision.addCollider(boundary);
 
     mesh.load(1, "cube");
@@ -26,7 +29,7 @@ export function set(): void {
     mesh.load(3, "cube");
     mesh.setPosition(3, 2.0, -2.5, -0.5);
     mesh.setColor(3, [0.5, 0.0, 0.3]);
-    collision.set(3, collision.CollisionType.STATIC_COLLIDER);
+    collision.set(3, collision.CollisionType.STATIC_COLLIDER);*/
 }
 
 /**
@@ -49,10 +52,16 @@ export function update(): void {
 export function render(): void {
     if(!loaded) {
         set();
+        level.Render();
         user.render();
         loaded = true;
     }
 }
+
 /**
- * 
+ * Init
  */
+export function init(): void {
+    level = new Level();
+    level.InitLevelData();
+}
